@@ -1,13 +1,15 @@
 // Read-only verification of the recorded runs on Stellar Testnet.
 import assert from "node:assert/strict";
 import { network } from "../recovery/ledger.mjs";
+import { mergeReserve, reclaimTicket } from "./legacy.mjs";
 import {
-  mergeReserve,
-  reclaimTicket,
-  read,
-  parse,
-  signature,
   digest,
+  parse,
+  purchase,
+  read,
+  release,
+  settlement,
+  signature,
 } from "./protocol.mjs";
 // The ledger proves which keys signed. That separate Varial wallets held them,
 // and that one tab held both demo keys, comes from docs/checkout.md.
@@ -77,7 +79,39 @@ async function verifyPass(label, setup) {
 }
 for (const [label, setup] of Object.entries(runs))
   await verifyPass(label, setup);
-console.log("\nOffer that nobody bought");
+// The refund is rebuilt from the public offer alone. It must be the one that
+// ran, and it must have needed no signature.
+async function verifyAutomatic(label, setup) {
+  console.log("\n" + label);
+  const p = await read(setup);
+  assert.deepEqual(
+    p.rows.map((r) => r.state),
+    ["Paid", "Refunded", "Refunded"],
+  );
+  assert.equal(p.funding, digest(purchase(p)));
+  assert.equal(p.merged, digest(settlement(p, 1)));
+  await receipt(setup, p.provider, p.joint);
+  await receipt(p.funding, p.customer);
+  await receipt(p.rows[0].hash, p.provider, p.customer);
+  const refund = await receipt(p.merged);
+  assert.ok(refund.time >= p.cutoff);
+  assert.equal(refund.t.operations.at(-2).destination, p.customer);
+  assert.equal(refund.t.operations.at(-1).destination, p.provider);
+  console.log("Two visits refunded by a transaction nobody signed.");
+}
+await verifyAutomatic(
+  "Automatic refund, sent by the keeper",
+  "ff6569b341e797a415acb37a3e6f9bc8717c01ff18e0785e607ef298da717398",
+);
+console.log("\nUnsold offer, released before its end date");
+const early =
+  "6d524f2a5cb7ed63eb281c67b86d194db905256e69371959c4cf48c88cfb4e9b";
+const unsold = await read(early);
+await receipt(early, unsold.provider, unsold.joint);
+assert.equal(unsold.merged, digest(release(unsold)));
+assert.ok((await receipt(unsold.merged)).time < unsold.cutoff);
+
+console.log("\nOlder offer that nobody bought");
 const unused =
   "d030c8c369c60a13cc28148a70735415be54d133541d496cc8e2fd4b8f8732da";
 const expired = await read(unused);
@@ -90,5 +124,5 @@ assert.equal(
 assert.ok(ticket.time >= expired.closes);
 await verifyClosure(expired);
 console.log(
-  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 18 receipts match.",
+  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 24 receipts match.",
 );

@@ -32,8 +32,9 @@ export const examples = [
   ["Music lessons", IconMusic],
   ["Cleaning visits", IconHome],
 ];
-export const txLink = (hash) =>
-  "https://horizon-testnet.stellar.org/transactions/" + hash;
+const horizon = "https://horizon-testnet.stellar.org/";
+export const txLink = (hash) => horizon + "transactions/" + hash;
+export const accountLink = (address) => horizon + "accounts/" + address;
 
 export function Receipt({ hash, children = "Receipt" }) {
   return (

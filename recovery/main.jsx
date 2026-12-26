@@ -139,8 +139,9 @@ function App() {
         <div className="head">
           <Title order={1}>Get your money back</Title>
           <Text size="lg">
-            See the money you didn’t use, and take it back after the end date.
-            You don’t need the business for this.
+            Money you didn’t use comes back to your wallet by itself after the
+            end date. If it hasn’t, take it back here. You don’t need the
+            business for this.
           </Text>
         </div>
         <Stack gap="lg">
@@ -330,7 +331,10 @@ function App() {
                       </Badge>
                     </Group>
                     <Text mt="sm" size="sm">
-                      End date {fmt(r.cutoff)}
+                      {r.automatic
+                        ? "Comes back by itself. If it hasn’t, you can take it from "
+                        : "End date "}
+                      {fmt(r.cutoff)}
                     </Text>
                     <Text className="wrap" size="xs" c="dimmed">
                       Shared account · {r.joint}
@@ -371,7 +375,7 @@ function App() {
                 </Button>
               )}
               <Text size="sm">
-                Still locked? Come back after the end date and refresh.{" "}
+                Still locked? Come back after the date shown and refresh.{" "}
                 {demo
                   ? "Starting over deletes this demo wallet."
                   : "You’ll need the same wallet in Varial."}

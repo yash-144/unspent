@@ -26,7 +26,7 @@ const situations = [
     visits: 10,
     price: 400000000n,
     story:
-      "Lock the price of ten lessons today. Each time you go, you pay for one. If you stop, or the school closes, you wait for the end date and take back the money you didn’t use.",
+      "Lock the price of ten lessons today. Each time you go, you pay for one. If you stop, or the school closes, the money you didn’t use comes back by itself after the end date.",
   },
   {
     label: "Clinic",
@@ -34,7 +34,7 @@ const situations = [
     visits: 8,
     price: 600000000n,
     story:
-      "Lock the price of eight appointments today. Each time you go, you pay for one. If you stop, or the clinic closes, you wait for the end date and take back the money you didn’t use.",
+      "Lock the price of eight appointments today. Each time you go, you pay for one. If you stop, or the clinic closes, the money you didn’t use comes back by itself after the end date.",
   },
   {
     label: "Salon",
@@ -42,7 +42,7 @@ const situations = [
     visits: 6,
     price: 250000000n,
     story:
-      "Lock the price of six treatments today. Each time you go, you pay for one. If you stop, or the salon closes, you wait for the end date and take back the money you didn’t use.",
+      "Lock the price of six treatments today. Each time you go, you pay for one. If you stop, or the salon closes, the money you didn’t use comes back by itself after the end date.",
   },
   {
     label: "Tutoring",
@@ -50,7 +50,7 @@ const situations = [
     visits: 12,
     price: 300000000n,
     story:
-      "Lock the price of twelve sessions today. Each time you go, you pay for one. If you stop, or the tutor disappears, you wait for the end date and take back the money you didn’t use.",
+      "Lock the price of twelve sessions today. Each time you go, you pay for one. If you stop, or the tutor disappears, the money you didn’t use comes back by itself after the end date.",
   },
 ];
 export function Welcome({ busy, onPractice, onConnect, onPreview }) {
@@ -117,10 +117,11 @@ export function Story() {
           </p>
         </li>
         <li>
-          <h3>3. Take back what’s left</h3>
+          <h3>3. The rest comes back by itself</h3>
           <p>
-            After the end date, only you can take the money that’s left. Want to
-            stop sooner? You can, if the business agrees.
+            Your refund is approved before you pay, and the business can’t
+            cancel it. It goes to your wallet after the end date. Want to stop
+            sooner? You can, if the business agrees.
           </p>
         </li>
       </ol>
@@ -141,6 +142,14 @@ export function Story() {
           </p>
         </section>
         <section>
+          <h3>Who sends the refund?</h3>
+          <p>
+            Anyone can, and nobody has to sign. Opening the pass after the end
+            date is enough. The business has a reason to do it, because its
+            deposit comes back in the same step.
+          </p>
+        </section>
+        <section>
           <h3>What can’t Unspent do?</h3>
           <p>
             It can’t check if a visit was good. It can’t refund a visit you
@@ -152,8 +161,9 @@ export function Story() {
     </section>
   );
 }
+// Typed as text, so something like 1e3 is refused and never read as 13.
 // Whole cents only, so the price fits the offer's public memo exactly.
-function toStroops(text) {
+export function toStroops(text) {
   const m = /^(\d{1,4})(?:\.(\d{1,2}))?$/.exec(String(text));
   return m ? BigInt(m[1] + (m[2] ?? "").padEnd(2, "0")) * 100000n : 0n;
 }
@@ -266,15 +276,13 @@ export function Start({
               onChange={setVisits}
               error={badVisits && `1 to ${limits.visits}`}
             />
-            <NumberInput
+            <TextInput
               label="Price per visit"
-              suffix=" XLM"
-              min={0.1}
-              max={9999.99}
-              decimalScale={2}
-              allowNegative={false}
+              rightSection="XLM"
+              rightSectionWidth={54}
+              inputMode="decimal"
               value={amount}
-              onChange={(v) => setAmount(String(v))}
+              onChange={(e) => setAmount(e.target.value.trim())}
               error={badPrice && "0.10 to 9999.99 XLM"}
             />
           </Group>
@@ -295,8 +303,8 @@ export function Start({
               label="Days"
               description={
                 lab
-                  ? "The demo wallets are deleted when you close this tab. Pick minutes to see the money come back."
-                  : "After this, only the customer can take the money that’s left."
+                  ? "Pick minutes to watch the refund arrive by itself."
+                  : "After this, the money that’s left goes back to the customer."
               }
               min={1}
               max={limits.days}
@@ -351,17 +359,16 @@ export function Start({
               <Accordion.Panel>
                 <Facts
                   rows={[
-                    ["Deposit you get back", deposit() + " XLM"],
-                    ["Held until the customer pays", "1 XLM"],
-                    ["Fee today, at most", "0.0005 XLM"],
-                    ["Fee per visit, from your deposit", "up to 0.0002 XLM"],
+                    ["Deposit you get back", deposit + " XLM"],
+                    ["Fee today, at most", "0.0008 XLM"],
+                    ["Later fees, from your deposit", "under 0.02 XLM"],
                   ]}
                 />
                 <Text size="sm">
-                  You get the deposit back after the end date, even if nobody
-                  buys. If you and the customer agree to stop early, you get it
-                  back then. The 1 XLM is freed when the customer pays. If they
-                  never do, you can take it back.
+                  You get the deposit back by itself after the last visit or the
+                  end date. If nobody buys, you get it back when the offer
+                  closes. If money is left at the end, your deposit comes back
+                  in the same step as your customer’s refund.
                 </Text>
               </Accordion.Panel>
             </Accordion.Item>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Alert,
@@ -23,8 +23,10 @@ import {
   updatePractice,
 } from "../recovery/practice.mjs";
 import { connect } from "./wallet.mjs";
-import { check, digest, total } from "./protocol.mjs";
+import { check, digest, due, total } from "./protocol.mjs";
 import * as steps from "./actions.mjs";
+import { sendDue } from "./refund.mjs";
+import * as unconfirmed from "./pending.mjs";
 import { pack, unpack } from "./link.mjs";
 import { useOffer } from "./use-offer.mjs";
 import { Start, Story, Welcome } from "./start.jsx";
@@ -58,7 +60,8 @@ function App() {
     [request, setRequest] = useState(null),
     [proposal, setProposal] = useState(null),
     [draft, setDraft] = useState(null),
-    [pending, setPending] = useState("");
+    [pending, setPending] = useState(unconfirmed.pending);
+  const attempted = useRef(false);
   const { p, refresh, seconds } = useOffer(hash, !!busy);
   const address = lab ? lab.keys[lab.role].publicKey() : wallet;
   const role =
@@ -78,25 +81,41 @@ function App() {
       setBusy("");
     }
   }
+  function track(hash) {
+    if (hash) unconfirmed.hold(hash);
+    else unconfirmed.clear();
+    setPending(unconfirmed.pending());
+  }
   // An unconfirmed submission blocks new ones until its outcome is known.
   async function reload() {
     if (pending) {
-      try {
-        await network.transactions().transaction(pending).call();
-        setPending("");
-      } catch (e) {
-        if (e.response?.status !== 404) throw e;
-      }
+      const outcome = await unconfirmed.settle(pending);
+      if (outcome !== "waiting") track(null);
+      if (outcome === "dropped")
+        setError("Your last step didn’t go through. You can try it again.");
     }
-    return refresh();
+    return hash && refresh();
   }
   useEffect(() => {
-    if (hash) work("Opening your pass", refresh);
+    if (hash || pending)
+      work(hash ? "Opening your pass" : "Checking your last step", reload);
   }, []);
+  const settleNow = () =>
+    work("Sending what’s due", async () => {
+      await sendDue(await refresh());
+      await refresh();
+    });
+  // Whoever has the pass open sends the refund. It needs no wallet, so this
+  // also works for someone who is only looking. One try, then a button.
+  useEffect(() => {
+    if (!p || busy || attempted.current || !due(p)) return;
+    attempted.current = true;
+    settleNow();
+  }, [p, busy]);
 
   async function send(t) {
     const h = digest(t);
-    setPending(h);
+    track(h);
     try {
       const result = await network.submitTransaction(t);
       check(
@@ -105,10 +124,10 @@ function App() {
       );
     } catch (e) {
       // Result codes mean Stellar answered. Anything else may still settle.
-      if (e.response?.data?.extras?.result_codes) setPending("");
+      if (e.response?.data?.extras?.result_codes) track(null);
       throw e;
     }
-    setPending("");
+    track(null);
     return h;
   }
   const step = (label, build) => () =>
@@ -133,20 +152,16 @@ function App() {
     });
   const act = {
     lock: step(p ? `Locking ${short(total(p))} XLM` : "", () =>
-      steps.lockFunds(hash, address, p.reserve),
+      steps.buy(hash, address, p.reserve),
     ),
-    approve: (id) =>
-      step("Paying the business", () =>
-        steps.approveVisit(hash, id, raw, address),
-      )(),
-    close: step("Returning your deposit", () => steps.returnReserve(hash)),
-    ticket: step("Releasing your 1 XLM", () =>
-      steps.returnTicket(hash, address),
+    approve: step("Paying the business", () =>
+      steps.approveVisit(hash, raw, address),
     ),
-    request: (id) =>
+    settle: settleNow,
+    request: () =>
       work("Preparing the payment link", async () => {
-        const xdr = await steps.requestVisit(hash, id, address);
-        setRequest({ id, url: offerLink + "~" + pack(xdr) });
+        const xdr = await steps.requestVisit(hash, address);
+        setRequest({ sequence: p.sequence, url: offerLink + "~" + pack(xdr) });
       }),
     propose: () =>
       work("Preparing the link", async () => {
@@ -162,16 +177,10 @@ function App() {
     if (url && url !== location.href) location.href = url;
     else setLab(practice());
   }
-  // Drop a request once its visit settles so the provider sees the result.
-  const open =
-    request && p?.rows?.find((r) => r.id === request.id)?.state === "Reserved"
-      ? request
-      : null;
-  // Any payment on this pass overtakes an earlier proposal to end it.
-  const proposed =
-    proposal && !p?.merged && p?.sequence === proposal.sequence
-      ? proposal
-      : null;
+  // Any payment on this pass overtakes an open link, so drop it and let the
+  // person who made it see the result.
+  const current = (link) =>
+    link && !p?.merged && p?.sequence === link.sequence ? link : null;
   // Before an offer exists, the pass previews an example or the draft terms.
   const shown = p ?? (hash ? null : draft);
   const offers = address && !hash ? remembered(address) : [];
@@ -214,8 +223,8 @@ function App() {
                 {...{ p, role, seconds, address, act, lab, raw }}
                 p={{ ...p, setup: hash }}
                 link={offerLink}
-                request={open}
-                proposal={proposed}
+                request={current(request)}
+                proposal={current(proposal)}
                 blocked={!!busy || !!pending}
                 onSwitch={switchTo}
                 onConnect={() => work("Connecting", pick)}
@@ -254,7 +263,7 @@ function App() {
             {pending && !busy && (
               <Alert color="orange" title="This may still work">
                 We’re waiting for Stellar. Refresh this page before you try
-                again. <Receipt hash={pending}>See it on Stellar</Receipt>
+                again. <Receipt hash={pending.hash}>See it on Stellar</Receipt>
               </Alert>
             )}
           </Stack>
@@ -263,7 +272,7 @@ function App() {
               {error}
             </Alert>
           )}
-          {hash && (
+          {(hash || pending) && (
             <Button
               mt="md"
               variant="subtle"

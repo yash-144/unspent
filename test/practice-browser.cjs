@@ -1,3 +1,4 @@
+/* global axe */
 // Clicks through the public flow in demo mode, exactly as a visitor
 // would. No extension, keys or simulated wallet messages are involved.
 // BASE can point at a hosted copy. SHOTS saves a screenshot of each stage,
@@ -143,31 +144,21 @@ const xlm = (n) => String(n * price) + " XLM";
       console.log("PASSED", offer);
       return;
     }
-    // The open page notices the deadline without a manual refresh.
+    // Nobody clicks anything from here. The open page sends the refund.
+    await p.getByText("The refund already approved").click();
+    await p.getByText("Anyone can send it").waitFor();
+    await stage("approved");
     await p
-      .getByRole("heading", { level: 1, name: "4 XLM to take back" })
+      .getByRole("heading", { level: 1, name: "You got 4 XLM back" })
       .waitFor({ timeout: 330000 });
-    await stage("expired");
-    await p.getByRole("link", { name: "Get my money back" }).click();
-    await p.getByRole("checkbox").first().waitFor();
-    assert.equal(await p.getByRole("checkbox").count(), 2);
-    for (const box of await p.getByRole("checkbox").all()) await box.check();
-    await click("Take it back");
-    const confirm = p.getByRole("dialog").getByRole("button", {
-      name: "Take it back",
-    });
-    await confirm.waitFor();
-    await stage("recover");
-    await confirm.click();
-    await p.getByText("You got 3.99998 XLM back").waitFor();
-    await stage("received");
-    await p.getByRole("link", { name: "Back to your pass" }).click();
-    await title("All done");
-    assert.equal(p.url(), offer);
+    await stage("refunded");
     await p.getByText("Business", { exact: true }).first().click();
-    await click("Take back my deposit");
     await p.getByText("Deposit returned", { exact: true }).first().waitFor();
+    await title("4 XLM went back");
     await stage("closed");
+    // Nothing is left for the independent page to find.
+    await p.getByText("Money IDs").click();
+    await p.getByRole("link", { name: "money back page" }).waitFor();
     assert.deepEqual(crashes, []);
     console.log("PASSED", offer);
   } catch (e) {

@@ -1,13 +1,7 @@
 const { chromium } = require("playwright-core"),
-  {
-    Keypair,
-    Networks,
-    TransactionBuilder,
-    Horizon,
-  } = require("@stellar/stellar-sdk"),
+  { Keypair, Networks, TransactionBuilder } = require("@stellar/stellar-sdk"),
   assert = require("node:assert/strict");
-const h = new Horizon.Server("https://horizon-testnet.stellar.org"),
-  base = "http://127.0.0.1:4175/",
+const base = "http://127.0.0.1:4175/",
   wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function page(browser, key) {
   const p = await browser.newPage({ viewport: { width: 390, height: 850 } });
@@ -130,45 +124,27 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
     await see(b, "Visit 1 paid");
     await title(a, "2 XLM earned");
     await see(a, "Paid");
-    const {
-      read,
-      fund: fundPack,
-      next,
-      visit,
-    } = await import("../checkout/protocol.mjs");
+    const { read } = await import("../checkout/protocol.mjs");
     const pack = await read(offer.split("#")[1]);
     assert.deepEqual(
       pack.rows.map((r) => r.state),
       ["Paid", "Reserved", "Reserved"],
     );
-    // Competing provider request built at the same sequence as the paid visit.
-    const paid = TransactionBuilder.fromXDR(
-      (await import("../checkout/link.mjs")).unpack(req.split("#")[1]).raw,
-      Networks.TESTNET,
-    );
-    const competing = visit(pack, pack.rows[1].id, paid.sequence);
-    competing.sign(m, c);
-    await assert.rejects(
-      h.submitTransaction(competing),
-      (e) =>
-        e.response?.data?.extras?.result_codes?.transaction === "tx_bad_seq",
-    );
-    console.log("competing approval rejected");
-    const extra = fundPack(pack, next(await h.loadAccount(c.publicKey())));
-    extra.sign(c);
-    await assert.rejects(
-      h.submitTransaction(extra),
-      (e) =>
-        e.response?.data?.extras?.result_codes?.operations?.[0] ===
-        "op_does_not_exist",
-    );
-    console.log("duplicate funding rejected");
+    // The old link cannot be paid twice.
+    await b.goto(req);
+    await b.reload();
+    await see(b, "Visit 1 paid");
+    assert.equal(await button(b, "Pay 2 XLM now").count(), 0);
+    // Everyone closes the pass, so nobody sends the automatic refund. The
+    // customer still recovers alone, on a page that shares no checkout code.
+    const pass = a.url();
+    await a.goto("about:blank");
     await b.goto("http://127.0.0.1:4174");
     await click(b, "Connect Varial");
     await b.getByRole("checkbox").first().waitFor();
     for (
       let i = 0;
-      i < 42 && (await b.getByText("Locked", { exact: true }).count());
+      i < 70 && (await b.getByText("Locked", { exact: true }).count());
       i++
     ) {
       await wait(4500);
@@ -181,14 +157,16 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
     await click(b, "Approve in Varial");
     await b.getByText(/You got .* back/).waitFor();
     await b.getByText(/no money to take back/).waitFor();
-    // The provider returns after the deadline in a tab that has forgotten them.
-    await a.evaluate(() => sessionStorage.clear());
-    await a.reload();
+    // The automatic return is no longer possible, so the deposit needs both.
+    await a.goto(pass);
     await title(a, "All done");
-    await click(a, "Connect Varial");
-    assert.equal(await a.getByText("Returned", { exact: true }).count(), 2);
-    await click(a, "Take back my deposit");
-    await a.getByText("Deposit returned", { exact: true }).first().waitFor();
+    await see(a, "Your deposit didn’t come back");
+    await click(a, "Ask for my deposit back");
+    const link = await a.getByLabel("Link to agree").inputValue();
+    await b.goto(link);
+    await click(b, "Agree and return the deposit");
+    await title(b, "All done");
+    await see(a, "Deposit returned");
     const closed = await read(offer.split("#")[1]);
     assert.ok(closed.merged);
     console.log("PASSED", closed.merged);

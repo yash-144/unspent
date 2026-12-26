@@ -1,6 +1,6 @@
 // Reads one offer from Stellar and keeps it current while its window is open.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { read } from "./protocol.mjs";
+import { read, version } from "./protocol.mjs";
 
 const every = 10000;
 export function useOffer(hash, paused) {
@@ -19,8 +19,7 @@ export function useOffer(hash, paused) {
     }
     return fresh;
   }, [hash]);
-  const live =
-    !!p && !p.merged && (p.now < p.cutoff || p.ledger <= p.maxLedger);
+  const live = !!p && !p.merged && p.version === version;
   useEffect(() => {
     if (!live) return;
     const tick = setInterval(

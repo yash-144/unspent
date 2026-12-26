@@ -89,6 +89,27 @@ test("only symmetrical timed XLM entries for this customer qualify", () => {
   edited.claimants[1].predicate.not.and = [];
   assert.equal(classify(edited, a), null);
 });
+test("a balance the joint account can always claim keeps the customer's date", () => {
+  const joint = (predicate) =>
+    classify(
+      {
+        ...row,
+        claimants: [
+          { destination: j.publicKey(), predicate },
+          row.claimants[1],
+        ],
+      },
+      a,
+    );
+  assert.equal(joint({ unconditional: true }).cutoff, Date.parse(cutoff));
+  for (const other of [
+    { unconditional: false },
+    { unconditional: true, abs_before: cutoff },
+    { not: { unconditional: true } },
+    {},
+  ])
+    assert.equal(joint(other), null);
+});
 test("T-1 rejected, T and T+1 allowed, stale and duplicate records rejected", async () => {
   await assert.rejects(prepare(a, [item], server(-1000)), /too early/);
   for (const offset of [0, 1000])

@@ -34,15 +34,20 @@ export function classify(row, customer) {
   if (!StrKey.isValidEd25519PublicKey(joint?.destination ?? "")) return null;
   const late = mine?.predicate?.not,
     early = joint.predicate;
+  if (!late?.abs_before || Object.keys(mine.predicate).length !== 1)
+    return null;
+  // Since offer format 5 the joint account can claim at any time, because the
+  // automatic refund runs through it. Before that it lost access at the cutoff.
+  const always = early?.unconditional === true;
   if (
-    !late?.abs_before ||
-    early?.abs_before !== late.abs_before ||
-    Object.keys(mine.predicate).length !== 1
+    always
+      ? Object.keys(early).length !== 1
+      : early?.abs_before !== late.abs_before
   )
     return null;
   const cutoff = Date.parse(late.abs_before);
   if (!Number.isFinite(cutoff) || cutoff % 1000 !== 0) return null;
-  for (const p of [early, late]) {
+  for (const p of always ? [late] : [early, late]) {
     if (
       Object.keys(p).some(
         (k) => !["abs_before", "abs_before_epoch"].includes(k),
@@ -55,7 +60,13 @@ export function classify(row, customer) {
     )
       return null;
   }
-  return { id: row.id, amount: row.amount, joint: joint.destination, cutoff };
+  return {
+    id: row.id,
+    amount: row.amount,
+    joint: joint.destination,
+    cutoff,
+    automatic: always,
+  };
 }
 export async function pages(read) {
   const rows = new Map(),
