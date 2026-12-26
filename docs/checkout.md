@@ -42,6 +42,18 @@ A request carries a provider-signed transaction in the URL fragment. The custome
 
 With both servers running and Google Chrome installed, run `npm run test:checkout`. Allow several minutes for Friendbot and the ledger cutoff. The script runs two isolated mobile-sized browser contexts. The installed Varial SDK exchanges messages with a test double that signs with two disposable keys. No extension credentials are used. The transactions, signatures, fees and receipts are real Testnet operations. Separately run `npm test` for modified terms, signer changes, altered payees, added operations, expiry and replay checks.
 
+## Attack the ticket on Testnet
+
+`npm run test:ticket` creates three disposable accounts and two offers, then submits real transactions. It takes about three minutes and needs no browser. It checks that
+
+- a stranger cannot claim the ticket before or after funding closes
+- the provider cannot claim it early and the customer cannot claim it late
+- the named provider can reclaim an unsold ticket once funding closes
+- a customer who claims the ticket outside checkout can no longer fund the offer, and the provider can still close the joint account
+- the amount reported to the provider equals the amount that arrived, including when someone else pays the network fee
+
+This test found a defect on December 27, 2026. A ticket claimed through a [fee-bump transaction](https://developers.stellar.org/docs/build/guides/transactions/fee-bump-transactions) stopped the offer page from loading, which hid the provider's reserve return. The reader now verifies the inner transaction. Recorded run · [ticket claimed outside checkout](https://horizon-testnet.stellar.org/transactions/b439ba60215fcbf8a790d702f31199ef65b6797efbf41b66ca90477e62a27ec2) · [provider reclaim](https://horizon-testnet.stellar.org/transactions/87161dd6f6f01dc1f26c790de123731ee641ccf46f3e80bed7effa8015f8efd3) · [closure with a sponsored fee](https://horizon-testnet.stellar.org/transactions/bac7dc35e69c6c895ccb7190312209c5596d0b50d5f619fe9d3319c299b61c69)
+
 ## Varial extension run
 
 The new film uses real Testnet screens from two isolated Varial 5.55.0 browser profiles. Captures are edited and the waiting period is shortened. All checkout tabs were closed before opening recovery. Run `node checkout/verify.mjs` to verify the signatures and transactions independently of the film. Both profiles ran on the same machine.

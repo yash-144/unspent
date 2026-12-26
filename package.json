@@ -13,7 +13,8 @@
     "recovery": "npm run build:recovery && vite preview --config recovery/vite.config.js --host 127.0.0.1 --port 4174 --strictPort",
     "build:checkout": "vite build --config checkout/vite.config.js",
     "checkout": "npm run build:checkout && vite preview --config checkout/vite.config.js --host 127.0.0.1 --port 4175 --strictPort",
-    "test:checkout": "node test/checkout-browser.cjs"
+    "test:checkout": "node test/checkout-browser.cjs",
+    "test:ticket": "node test/ticket-live.mjs"
   },
   "dependencies": {
     "@mantine/core": "9.9.2",

@@ -6,6 +6,7 @@ import {
   Operation,
   Asset,
   StrKey,
+  Networks,
 } from "@stellar/stellar-sdk";
 import {
   mergeReserve,
@@ -19,6 +20,8 @@ import {
   attach,
   verifyJoint,
   signature,
+  settled,
+  digest,
 } from "../checkout/protocol.mjs";
 const c = Keypair.random(),
   m = Keypair.random(),
@@ -127,4 +130,20 @@ test("reserve return is time locked, targets only the provider and cannot consum
   assert.equal(back.operations[0].balanceId, p.ticket);
   assert.equal(back.source, p.provider);
   assert.equal(Number(back.timeBounds.minTime), cutoff - 60);
+});
+
+test("a sponsored fee does not hide the transaction it wraps", () => {
+  const inner = reclaimTicket(p, "98");
+  inner.sign(m);
+  const outer = TransactionBuilder.buildFeeBumpTransaction(
+    Keypair.random(),
+    "2000",
+    inner,
+    Networks.TESTNET,
+  );
+  const plain = settled({ envelope_xdr: inner.toXDR() });
+  const wrapped = settled({ envelope_xdr: outer.toXDR() });
+  assert.equal(digest(plain), digest(inner));
+  assert.equal(digest(wrapped), digest(inner));
+  assert.equal(wrapped.operations[0].balanceId, p.ticket);
 });

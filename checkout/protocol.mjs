@@ -217,6 +217,27 @@ export async function clock() {
     reserve: BigInt(r.base_reserve_in_stroops),
   };
 }
+// A sponsor can wrap any signed transaction to pay its fee. The operations,
+// source and hash we verify belong to the inner transaction.
+export function settled(record) {
+  const t = parse(record.envelope_xdr);
+  return t.innerTransaction ?? t;
+}
+async function closure(p) {
+  const h = digest(mergeReserve(p));
+  try {
+    const r = await network.transactions().transaction(h).call();
+    if (!r.successful || digest(settled(r)) !== h) return null;
+    // A sponsored fee never comes out of the provider's returned deposit.
+    return {
+      merged: h,
+      mergeFee: r.fee_account === p.joint ? BigInt(r.fee_charged) : 0n,
+    };
+  } catch (e) {
+    if (e.response?.status === 404) return null;
+    throw e;
+  }
+}
 async function consumed(id) {
   const { records } = await network
     .transactions()
@@ -224,7 +245,7 @@ async function consumed(id) {
     .limit(10)
     .call();
   for (const r of records) {
-    const t = parse(r.envelope_xdr);
+    const t = settled(r);
     if (
       r.successful &&
       t.operations.some(
@@ -261,12 +282,12 @@ export async function read(hash) {
   try {
     verifyJoint(p, await network.loadAccount(p.joint));
   } catch (e) {
-    if (p.version !== 2 || e.response?.status !== 404) throw e;
-    const h = digest(mergeReserve(p)),
-      receipt = await network.transactions().transaction(h).call();
-    check(receipt.successful && receipt.hash === h, "Missing reserve receipt.");
-    p.merged = h;
-    p.mergeFee = BigInt(receipt.fee_charged);
+    // Only a missing or changed account can mean closure. Report outages as is.
+    const status = e.response?.status;
+    if (p.version !== 2 || (e.response && status !== 404)) throw e;
+    const closed = await closure(p);
+    if (!closed) throw e;
+    Object.assign(p, closed);
   }
   const funding = await consumed(p.ticket);
   if (
