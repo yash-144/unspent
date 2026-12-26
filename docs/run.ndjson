@@ -1,0 +1,14 @@
+{"stage":"funding","setup":"61776d015a8c93f275518966f86af6b64344910ec9abb5d421918c6b30a5ff3c","cutoff":1798293085}
+{"stage":"checking","funding":"0be853493e1580e7fcf510d146fb3060c3e56662e54b882efc283051b1be69a6"}
+{"stage":"paying","blocked":true}
+{"stage":"paid","release":"15b87d6ceeaee64b43e6a2261d406275d468fb15714dd17c686ae42128c514bf"}
+{"stage":"offline","exited":true}
+{"stage":"waiting","found":2,"seconds":35}
+{"stage":"waiting","found":2,"seconds":30}
+{"stage":"waiting","found":2,"seconds":25}
+{"stage":"waiting","found":2,"seconds":20}
+{"stage":"waiting","found":2,"seconds":15}
+{"stage":"waiting","found":2,"seconds":10}
+{"stage":"waiting","found":2,"seconds":5}
+{"stage":"eligible","found":2,"seconds":0}
+{"stage":"done","recovery":"3f4057930799e55c775fc51a8c1273ec5ca3cfa1ae54de277b643a67e97a4b41","net":3.99998,"fee":0.00002}
