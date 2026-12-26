@@ -18,6 +18,8 @@ Ship one automated package on Testnet. A local guide runs disposable signing rol
 
 ## Phase 2 · Two-party checkout and service delivery
 
+**In progress.** The [checkout browser test](checkout.md) verified two disposable signers, a declined and reopened request, confirmed payment and recovery after expiry. Stellar rejected a competing approval and duplicate funding. Real extension signing and shared dispute status remain open.
+
 1. Implement a provider offer with stable terms, provider identity and a shared link. Reject modified terms and expired quotes before funding.
 2. Implement the customer's cost review including reserve, deadline and network fees. Create the joint account, verify its signer set, submit funding once and reconcile after reload.
 3. Add provider requests and explicit customer confirmation. Bind signatures to one balance, one provider, one amount and one expiry. Test rejection and competing approvals.

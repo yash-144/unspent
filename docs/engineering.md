@@ -2,7 +2,7 @@
 
 Unspent tests whether a customer can recover unused prepaid services without asking the provider or the original application for permission. A driving school might sell three lessons, a salon three visits or a tutor three classes. The ledger handles the same three units in each case. It has no information about the service delivered.
 
-**Scope** — Phase 0 is a local, scripted proof with disposable accounts and native Stellar Testnet XLM. All product interfaces, persistence, wallet integrations, deployment controls and milestones identified as proposed below are future work. Do not use real money, production keys or personal wallet credentials in the demo.
+**Scope** — Phase 0 is a local, scripted proof with disposable accounts and native Stellar Testnet XLM. Later prototypes are documented in the [standalone recovery](recovery.md) and [two-party checkout](checkout.md) guides. Those guides describe which proposed features have shipped. Do not use real money, production keys or personal wallet credentials in the demo.
 
 ## Phase 0 · Local proof
 

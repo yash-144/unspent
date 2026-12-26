@@ -8,6 +8,8 @@ Unspent lets customers fund services individually inside one prepaid package. A 
 
 ![Unspent showing a three-lesson package and the shutdown test](media/cover.png)
 
+**Try two-party checkout.** Run `npm run checkout` after installation. The [two-profile walkthrough and receipts](docs/checkout.md) cover the provider offer, customer funding, signed visit request and independent recovery. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. Real Varial signing remains unverified.
+
 **Try recovery on its own.** Run `npm run recovery` after installation. Open [the recovery page](http://127.0.0.1:4174) and create a practice wallet. You can reclaim one balance at a time with the booking demo stopped. [Instructions and receipts](docs/recovery.md)
 
 ## How to run
@@ -69,7 +71,7 @@ Anyone prepaying a provider for a series of services, including driving lessons,
 
 ## Boundaries and next steps
 
-This is a local hackathon prototype. The runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. Live extension signing remains unverified. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
+This is a local hackathon prototype. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. Live extension signing remains unverified. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
 
 [Product](docs/product.md) · [Mantine UX specification](docs/interface.md) · [System design and trust boundaries](docs/engineering.md) · [Phased delivery and test gates](docs/delivery.md) · [MIT license](LICENSE)
 
