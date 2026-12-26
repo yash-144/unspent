@@ -3,10 +3,8 @@ import { createRoot } from "react-dom/client";
 import {
   MantineProvider,
   Button,
-  Badge,
   Group,
   Text,
-  Title,
   SegmentedControl,
   Loader,
   Anchor,
@@ -14,93 +12,23 @@ import {
   Stack,
   Alert,
   Divider,
-  ThemeIcon,
 } from "@mantine/core";
 import {
   IconArrowUpRight,
   IconRosetteDiscountCheck,
-  IconCheck,
-  IconReceiptRefund,
   IconLock,
-  IconCar,
-  IconScissors,
-  IconBook,
 } from "@tabler/icons-react";
 import "@mantine/core/styles.css";
-import "./style.css";
+import { Facts, Header, Pass, ink, theme, txLink } from "./ui.jsx";
 
-const services = {
-  Driving: ["Driving lessons", IconCar],
-  Salon: ["Salon visits", IconScissors],
-  Tutoring: ["Tutoring sessions", IconBook],
-};
-function Pass({ service, s }) {
-  const [name, Icon] = services[service];
-  return (
-    <div className="paper">
-      <div className="ticket">
-        <Group justify="space-between" p="lg">
-          <b>Unspent pass</b>
-          <Icon size={26} />
-        </Group>
-        <svg viewBox="0 0 370 155" className="wave" aria-hidden="true">
-          {Array.from({ length: 72 }, (_, i) => {
-            const u = i / 71,
-              x = 10 + u * 350,
-              y = 75 + 44 * Math.sin(u * 6.283);
-            return (
-              <ellipse
-                key={i}
-                cx={x}
-                cy={y}
-                rx="81"
-                ry="39"
-                transform={
-                  "rotate(" + (-48 + 186 * u) + " " + x + " " + y + ")"
-                }
-                stroke="currentColor"
-                strokeWidth="1.5"
-                fill="none"
-              />
-            );
-          })}
-        </svg>
-        <div className="info">
-          <Title order={2}>{name}</Title>
-          <Text fw={500}>3 visits at 2 XLM each</Text>
-        </div>
-        <div className="punches">
-          {[0, 1, 2].map((i) => {
-            const paid = i === 0 && s.release,
-              back = i > 0 && s.recovery;
-            return (
-              <div key={i}>
-                <ThemeIcon
-                  size={46}
-                  radius="xl"
-                  variant={paid ? "filled" : "outline"}
-                  color="#351337"
-                >
-                  {paid ? <IconCheck /> : back ? <IconReceiptRefund /> : i + 1}
-                </ThemeIcon>
-                <Text mt={5} size="sm" fw={600}>
-                  {paid
-                    ? "Paid"
-                    : back
-                      ? "Returned"
-                      : s.stage === "eligible"
-                        ? "Claimable"
-                        : s.funding
-                          ? "Locked"
-                          : "Visit " + (i + 1)}
-                </Text>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
+const services = ["Driving", "Salon", "Tutoring"];
+function punches(s) {
+  return [0, 1, 2].map((i) => {
+    if (i === 0 && s.release) return { label: "Paid", mark: "paid" };
+    if (i > 0 && s.recovery) return { label: "Returned", mark: "back" };
+    if (s.stage === "eligible") return { label: "Claimable" };
+    return { label: s.funding ? "Locked" : "Visit " + (i + 1) };
+  });
 }
 function App() {
   const [s, update] = useState({ stage: "idle" }),
@@ -218,31 +146,14 @@ function App() {
       ];
   return (
     <>
-      <header>
-        <Group justify="space-between">
-          <Group gap="xs">
-            <svg width="34" height="32" viewBox="0 0 36 34" aria-hidden="true">
-              <path
-                d="M4 3v13a14 14 0 0028 0V3M13 3v13a5 5 0 0010 0V3"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="5.5"
-              />
-            </svg>
-            <b className="brand">Unspent</b>
-          </Group>
-          <Badge variant="light" color="grape" size="lg" tt="none">
-            Stellar Testnet
-          </Badge>
-        </Group>
-      </header>
+      <Header />
       <main>
-        <Pass s={s} service={service} />
+        <Pass service={services.indexOf(service)} punches={punches(s)} />
         <section>
           {idle ? (
             <SegmentedControl
               aria-label="Example service"
-              data={Object.keys(services)}
+              data={services}
               value={service}
               onChange={select}
               radius="xl"
@@ -267,14 +178,7 @@ function App() {
               {detail}
             </Text>
           </div>
-          <Stack my={20} gap={0}>
-            {facts.map(([a, b]) => (
-              <Group className="fact" key={a} justify="space-between">
-                <Text>{a}</Text>
-                <b>{b}</b>
-              </Group>
-            ))}
-          </Stack>
+          <Facts rows={facts} />
           {error ? (
             <Alert color="red">
               Connection lost. Waiting for the local server.
@@ -291,13 +195,7 @@ function App() {
               </Text>
             </Group>
           ) : (
-            <Button
-              fullWidth
-              color="#351337"
-              size="lg"
-              radius="md"
-              onClick={start}
-            >
+            <Button fullWidth color={ink} size="lg" radius="md" onClick={start}>
               {idle ? "Run the shutdown test" : "Run again"}
             </Button>
           )}
@@ -331,6 +229,7 @@ function App() {
         opened={modal}
         onClose={() => toggle(false)}
         title="Stellar Testnet receipts"
+        closeButtonProps={{ "aria-label": "Close" }}
         centered
         size="lg"
       >
@@ -342,9 +241,7 @@ function App() {
                 style={{ overflowWrap: "anywhere" }}
                 target="_blank"
                 rel="noreferrer"
-                href={
-                  "https://horizon-testnet.stellar.org/transactions/" + hash
-                }
+                href={txLink(hash)}
               >
                 {hash}
               </Anchor>
@@ -362,12 +259,7 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")).render(
-  <MantineProvider
-    theme={{
-      fontFamily: "Avenir Next, system-ui, sans-serif",
-      primaryColor: "grape",
-    }}
-  >
+  <MantineProvider theme={theme}>
     <App />
   </MantineProvider>,
 );
