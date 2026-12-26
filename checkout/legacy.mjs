@@ -310,6 +310,9 @@ export async function read(r, t) {
     );
   }
   await readJoint(p);
+  // Before format 4 a visit used the provider's own next sequence number.
+  if (p.version < 4 && !p.merged)
+    p.sequence = (await network.loadAccount(p.provider)).sequence;
   const funding = await consumed(p.ticket);
   if (
     funding &&

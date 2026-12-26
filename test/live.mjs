@@ -9,12 +9,11 @@ import {
   clock,
   closing,
   next,
+  nextVisit,
   offer,
   parse,
   purchase,
   read,
-  used,
-  visit,
 } from "../checkout/protocol.mjs";
 
 export const month = 30 * 86400;
@@ -84,7 +83,7 @@ export async function sell(...args) {
 // The provider signs first. The result is what the payment link carries.
 export async function request(pass) {
   const p = await read(pass.hash),
-    t = visit(p, used(p), next(p));
+    t = nextVisit(p);
   t.sign(pass.provider);
   return t.toXDR();
 }

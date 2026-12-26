@@ -53,9 +53,14 @@ export const registry = StrKey.encodeEd25519PublicKey(
 // maxLedger, so it starts below the first of them.
 const start = (p) => BigInt(p.maxLedger) << 32n;
 const last = 1000n;
+// Older passes have no automatic refund. Everything else on them still works,
+// under the rules they were made with.
+export const older = (p) => p.version < version;
+export const depositOf = (p) =>
+  older(p) ? legacy.deposit(p.version) : deposit;
 // If the automatic refund cannot run, the customer can claim alone from here.
 export const fallback = (p) =>
-  p.cutoff + (p.cutoff - p.closes <= 60 ? 60 : 86400);
+  older(p) ? p.cutoff : p.cutoff + (p.cutoff - p.closes <= 60 ? 60 : 86400);
 
 const authorize = (t, weight = 2) =>
   Operation.setOptions({ signer: { preAuthTx: t.hash(), weight } });
@@ -241,13 +246,21 @@ export function visit(p, index, sequence) {
     ],
   });
 }
+// The only payment that is valid right now, whatever the format of the pass.
+export function nextVisit(p) {
+  const [id] = unused(p);
+  check(id, "Every visit on this pass is already paid.");
+  return older(p)
+    ? legacy.visit(p, id, nextOf(p))
+    : visit(p, used(p), nextOf(p));
+}
 export function approveRequest(p, t) {
   check(
     p.rows &&
       p.now < p.cutoff &&
       t.signatures.length === 1 &&
       unused(p).length &&
-      digest(t) === digest(visit(p, used(p), nextOf(p))),
+      digest(t) === digest(nextVisit(p)),
     "This payment link is old or already used.",
   );
   signature(t, p.provider);
@@ -257,6 +270,7 @@ const nextOf = (p) => String(BigInt(p.sequence) + 1n);
 // Both people can end a pass before its end date. The customer gets every
 // unused visit back and the business gets the deposit.
 export function ending(p, ids, sequence) {
+  if (older(p)) return legacy.endPass(p, ids, sequence);
   return build({
     source: p.joint,
     sequence,
@@ -293,8 +307,10 @@ export function approveEnding(p, t, address) {
 // The authorized transaction that can run right now, if there is one. It
 // carries its own approval, so whoever sends it signs nothing.
 export function due(p) {
-  if (p.version !== version || p.merged || p.spent || p.ledger <= p.maxLedger)
+  if (p.version < 2 || p.merged || p.spent || p.ledger <= p.maxLedger)
     return null;
+  // On an older pass only the deposit returns by itself.
+  if (older(p)) return p.now >= p.cutoff ? legacy.mergeReserve(p) : null;
   if (!p.rows) return p.now >= p.closes ? release(p) : null;
   const left = unused(p).length;
   if (left && p.now < p.cutoff) return null;
@@ -306,7 +322,7 @@ export const stranded = (p) =>
   !!p.rows &&
   !p.merged &&
   p.now >= p.cutoff &&
-  (p.spent || p.rows.some((r) => r.state === "Recovered"));
+  (p.spent || (!older(p) && p.rows.some((r) => r.state === "Recovered")));
 // Returns true when the settlement was already used up by a failed attempt.
 export function verifyJoint(p, account, settledVisits) {
   const expected = new Map([

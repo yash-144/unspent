@@ -62,7 +62,7 @@ Every transaction of a pass is issued by its joint account. The sequence numbers
 
 ### Attacks tried on Testnet
 
-`npm run test:refund` runs seven scenarios in about three minutes, with real transactions and disposable accounts.
+`npm run test:refund` runs eight scenarios in about three minutes, with real transactions and disposable accounts.
 
 - Stellar refused the refund before the end date, a visit signed by only the provider, and a purchase after the offer closed.
 - After a visit was paid, the earlier refund for the full amount was refused.
@@ -114,9 +114,22 @@ This needs both people. If the provider has disappeared, the refund still arrive
 
 ## Earlier offer formats
 
-Formats 1 to 4 were used until December 27, 2026. Their passes still open here and can be checked, but not used. The customer had to claim unused visits by hand after the deadline, and the provider separately returned a 2.505 XLM deposit. [Their rules](../checkout/legacy.mjs) are kept so that recorded receipts can still be verified, including the runs below. Money left on one can be claimed from the [recovery page](recovery.md).
+Formats 1 to 4 were used until December 27, 2026. Passes from formats 2 to 4 can still be used to the end. Visits are paid as before, and format 4 passes can end early by agreement. They have no automatic refund, because that has to be approved when the offer is made. After the end date the customer takes back what is left on the [recovery page](recovery.md), and any open pass page returns the provider's deposit of about 2.5 XLM. An old offer nobody bought can no longer be bought, and the provider can take back both the deposit and the 1 XLM it held. Format 1 is read-only. [Their rules](../checkout/legacy.mjs) are kept so that recorded receipts can still be verified, including the runs below. `node test/older-browser.mjs` finishes one in the page, and `npm run test:refund older` does the same without a browser.
 
 ## Varial extension run
+
+On December 26, 2026 UTC the current format ran with two Varial 5.55.0 wallets, each in its own browser profile with its own key. A person created and unlocked both. A script drove the pages and approved the Testnet prompts. Both profiles ran on one machine, against a local copy of the published build.
+
+1. The provider signed an offer of three visits and the customer signed the purchase.
+2. The customer cancelled the first payment in Varial and the visit stayed unpaid. They approved it on the second attempt.
+3. Nobody touched that pass again. After the end date the open page sent the refund, with no Varial prompt and no signature. The customer got 4 XLM and the provider 3.50988 XLM of the deposit.
+4. On a second pass of ten visits at 40.50 XLM, one was paid. The provider then offered to refund the rest and the customer agreed, both in Varial. 364.5 XLM went back.
+
+Automatic refund · [offer](https://horizon-testnet.stellar.org/transactions/ebe4a8f8f65f7b8f2fffe17217046bc3ffdd7c32238dff438f32390f3e75bfee) · [purchase](https://horizon-testnet.stellar.org/transactions/6b953221f3f90c329f35cb8f13f34f3da9a78d63bbff2b9953b36f861357eb7c) · [visit](https://horizon-testnet.stellar.org/transactions/cf0b6b31ee6bbae4c562c60ba9bb3720e3d057282dfcbb0134ad3543eba507e1) · [refund nobody signed](https://horizon-testnet.stellar.org/transactions/222aaf5d7e76b5a873343ec3bc4350cb1279adc3e85fdca1b07c34762c3b873c)
+
+Agreed ending · [offer](https://horizon-testnet.stellar.org/transactions/7e615ed893d2e01db146a07c21d1a45f328a8c4283b742b083ca9394a082fe28) · [purchase](https://horizon-testnet.stellar.org/transactions/718097513b845d3e732d8ae5073d3ef6aac3f066fe1b3ae038d1b086c78b53f2) · [visit](https://horizon-testnet.stellar.org/transactions/958e799bd1d48e2e28cb4faca61b3677674428d770affc0fc47d2db1a620acf1) · [refund both signed](https://horizon-testnet.stellar.org/transactions/0e60846dc536f30e8a75e61cab9310673456a15ca674bf565bca64d534b71997)
+
+### Earlier run, with recovery by hand
 
 On December 26, 2026 UTC an earlier checkout, using offer format 2, ran with two Varial 5.55.0 wallets, each in its own browser profile with its own key. A person created both wallets. A script then drove the pages and approved the Testnet prompts. Both profiles ran on one machine.
 

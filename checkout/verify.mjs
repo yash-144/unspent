@@ -103,6 +103,20 @@ await verifyAutomatic(
   "Automatic refund, sent by the keeper",
   "ff6569b341e797a415acb37a3e6f9bc8717c01ff18e0785e607ef298da717398",
 );
+await verifyAutomatic(
+  "Automatic refund, two Varial wallets",
+  "ebe4a8f8f65f7b8f2fffe17217046bc3ffdd7c32238dff438f32390f3e75bfee",
+);
+console.log("\nAgreed ending, two Varial wallets");
+const agreed =
+  "7e615ed893d2e01db146a07c21d1a45f328a8c4283b742b083ca9394a082fe28";
+const ended = await read(agreed);
+await receipt(agreed, ended.provider, ended.joint);
+await receipt(ended.funding, ended.customer);
+await receipt(ended.rows[0].hash, ended.provider, ended.customer);
+const both = await receipt(ended.merged, ended.provider, ended.customer);
+assert.ok(both.time < ended.cutoff);
+assert.equal(ended.rows.filter((r) => r.state === "Refunded").length, 9);
 console.log("\nUnsold offer, released before its end date");
 const early =
   "6d524f2a5cb7ed63eb281c67b86d194db905256e69371959c4cf48c88cfb4e9b";
@@ -124,5 +138,5 @@ assert.equal(
 assert.ok(ticket.time >= expired.closes);
 await verifyClosure(expired);
 console.log(
-  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 24 receipts match.",
+  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 32 receipts match.",
 );

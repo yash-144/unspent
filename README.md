@@ -35,7 +35,7 @@ It uses only native Stellar operations: claimable balances, pre-authorized trans
 
 Check it yourself without a wallet. `node checkout/verify.mjs` rebuilds a recorded refund from the public offer, and confirms that it ran with zero signatures.
 
-**Try two-party checkout.** Run `npm run checkout` after installation and choose **Try the demo**. No extension is needed ([steps below](#how-to-run)). The [two-profile walkthrough and receipts](docs/checkout.md) cover the offer, the purchase, a signed visit request and the refund. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet, before refunds became automatic. The current offers have not been signed in the real extension yet. **[Real two-wallet evidence](docs/checkout.md#varial-extension-run)** · Check every recorded receipt with `node checkout/verify.mjs`.
+**Try two-party checkout.** Run `npm run checkout` after installation and choose **Try the demo**. No extension is needed ([steps below](#how-to-run)). The [two-profile walkthrough and receipts](docs/checkout.md) cover the offer, the purchase, a signed visit request and the refund. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet, including an automatic refund that needed no prompt. **[Real two-wallet evidence](docs/checkout.md#varial-extension-run)** · Check every recorded receipt with `node checkout/verify.mjs`.
 
 **Try recovery on its own.** Run `npm run recovery` after installation. It runs without checkout or the booking demo. Open [the recovery page](http://127.0.0.1:4174) and create a demo wallet. You can reclaim one balance at a time. [Instructions and receipts](docs/recovery.md)
 
@@ -131,9 +131,10 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 |---|---|
 | `npm test` | 34 offline tests of offers, payments, refunds, signers, deadlines and fees |
 | `npm run lint` | ESLint and Prettier. [GitHub runs this, the tests, an audit and both builds](.github/workflows/checks.yml) on every push. |
-| `node checkout/verify.mjs` | Read-only verification of 24 receipts, including a refund nobody signed |
+| `node checkout/verify.mjs` | Read-only verification of 32 receipts, including a refund nobody signed |
 | `npm run test:practice` | Walks the demo mode as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
-| `npm run test:refund` | Seven live Testnet scenarios, including attacks on the refund. About three minutes. |
+| `npm run test:refund` | Eight live Testnet scenarios, including attacks on the refund. About three minutes. |
+| `node test/older-browser.mjs` | Finishes a pass from the previous offer format in the page. Requires Chrome and `npm run checkout`. |
 | `npm run keeper` | Sends every refund that is due, for passes nobody has open |
 | `npm run test:checkout` | Two disposable signers with simulated extension messages. Requires Chrome and the [two local servers](docs/checkout.md) |
 | `npm run build` | Build the React guide |

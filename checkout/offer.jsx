@@ -15,10 +15,11 @@ import { Share } from "./share.jsx";
 import {
   approveEnding,
   approveRequest,
-  deposit,
+  depositOf,
   due,
   fallback,
   isEnding,
+  older,
   parse,
   proposer,
   refundable,
@@ -60,10 +61,10 @@ export function punches(p) {
   });
 }
 function headline(p, role) {
-  if (p.version !== version)
+  if (p.externalTicket)
     return [
-      "An older pass",
-      `The business got ${worth(p, "Paid")}. This pass was made before automatic refunds, so you can look at it but not use it here.`,
+      "This offer can’t be used",
+      "The customer used it outside Unspent, so it no longer works here. No money was locked.",
     ];
   const back = worth(p, "Reserved", "Refunded", "Recovered");
   if (!p.rows) {
@@ -74,10 +75,15 @@ function headline(p, role) {
           ? "The business got its deposit back, minus a small network fee."
           : "It’s too late to buy it. The business gets its deposit back by itself.",
       ];
-    if (role === "provider")
+    if (role === "provider" && !older(p))
       return [
         "Send this to your customer",
         `They open the link and lock ${short(total(p))} XLM. You’ll see it here when they do.`,
+      ];
+    if (older(p))
+      return [
+        "Ask for a new offer",
+        "This one was made before automatic refunds, so it can’t be bought any more. No money was locked.",
       ];
     return [
       "Check the offer",
@@ -104,6 +110,16 @@ function headline(p, role) {
       "All done",
       `The business got ${worth(p, "Paid")}. The customer took back ${worth(p, "Recovered")}, minus a small network fee.`,
     ];
+  if (p.now >= p.cutoff && older(p))
+    return role === "provider"
+      ? [
+          "The end date has passed",
+          "The money for unused visits now belongs to the customer. Your deposit comes back by itself.",
+        ]
+      : [
+          `${back} to take back`,
+          "The end date has passed. This money is yours. You don’t need the business to do anything.",
+        ];
   if (p.now >= p.cutoff)
     return p.spent
       ? [
@@ -121,9 +137,17 @@ function headline(p, role) {
       ]
     : [
         worth(p, "Reserved") + " unspent",
-        "The business can’t take this without you. After the end date, what’s left comes back to you by itself.",
+        older(p)
+          ? "The business can’t take this without you. After the end date, come back here and take what’s left."
+          : "The business can’t take this without you. After the end date, what’s left comes back to you by itself.",
       ];
 }
+const ticket = (p) => p.ticket && !p.reclaimed && !p.externalTicket;
+// Someone can return in a fresh tab at any time. Offer a wallet connection for
+// as long as either side still has something to do or collect.
+const unfinished = (p) =>
+  p.version >= 2 &&
+  (!p.merged || unused(p).length > 0 || (!p.rows && ticket(p)));
 export function Offer(props) {
   const { p, role, seconds, onConnect, address } = props;
   const [title, detail] = headline(p, role);
@@ -157,13 +181,13 @@ export function Offer(props) {
             like this could be cleared too. It’s only test money.
           </Alert>
         )}
-        {p.version !== version && (
-          <Alert title="Is there money left on it?">
-            You can take it back after the end date on the{" "}
-            <Anchor href="./recovery/">money back page</Anchor>.
+        {p.version === 1 && (
+          <Alert>
+            This pass is from the first version. You can look at it, but not use
+            it.
           </Alert>
         )}
-        {!address && p.version === version && !p.merged && (
+        {!address && unfinished(p) && (
           <Button size="lg" color={ink} onClick={onConnect}>
             Connect Varial
           </Button>
@@ -174,7 +198,7 @@ export function Offer(props) {
             wallets.
           </Alert>
         )}
-        {p.version === version && <NextStep {...props} />}
+        {p.version >= 2 && <NextStep {...props} />}
         <Details p={p} />
       </Stack>
     </>
@@ -185,10 +209,19 @@ function NextStep(props) {
     incoming = props.raw && read(props.raw);
   if (p.rows && !p.merged && incoming && isEnding(incoming))
     return <Agree {...props} t={incoming} />;
-  if (p.merged || (!p.rows && p.now >= p.closes) || used(p) === p.visits)
-    return <Deposit {...props} />;
+  if (
+    (p.merged && !unused(p).length) ||
+    (!p.rows && p.now >= p.closes) ||
+    used(p) === p.visits
+  )
+    return (
+      <>
+        <Deposit {...props} />
+        {p.version === 4 && p.rows && !due(p) && <Propose {...props} />}
+      </>
+    );
   if (!p.rows) {
-    if (role === "provider")
+    if (role === "provider" && !older(p))
       return (
         <>
           <Share value={link} label="Offer link" />
@@ -200,7 +233,8 @@ function NextStep(props) {
         </>
       );
     return (
-      role === "customer" && (
+      role === "customer" &&
+      !older(p) && (
         <>
           <Alert color="grape" title="Before you lock your money">
             Open Addresses and dates below, and ask the business if that address
@@ -224,9 +258,9 @@ function NextStep(props) {
   if (p.now >= p.cutoff)
     return (
       <>
-        {stranded(p) && role === "customer" && unused(p).length > 0 && (
-          <Fallback {...props} />
-        )}
+        {(older(p) || stranded(p)) &&
+          role === "customer" &&
+          unused(p).length > 0 && <Fallback {...props} />}
         <Deposit {...props} />
         {stranded(p) && <Propose {...props} />}
       </>
@@ -262,7 +296,8 @@ function Fallback({ p, lab }) {
 const name = { provider: "business", customer: "customer" };
 // Either side can offer to end the pass. It takes both signatures.
 function Propose({ p, role, act, blocked, proposal, lab, onSwitch }) {
-  if (!role || p.merged || p.ledger <= p.maxLedger) return null;
+  if (!role || p.merged || p.version < 4 || p.ledger <= p.maxLedger)
+    return null;
   const other = role === "provider" ? "customer" : "provider",
     back = short(p.price * BigInt(refundable(p).length)) + " XLM",
     refund = refundable(p).length > 0;
@@ -485,10 +520,20 @@ function Deposit({ p, role, act, blocked }) {
   if (due(p))
     return (
       <Button size="lg" color={ink} disabled={blocked} onClick={act.settle}>
-        {p.rows && unused(p).length ? "Send the refund now" : "Send it now"}
+        {older(p)
+          ? "Return the deposit now"
+          : unused(p).length
+            ? "Send the refund now"
+            : "Send it now"}
       </Button>
     );
   if (role !== "provider") return null;
+  if (!p.rows && ticket(p) && p.now >= p.closes)
+    return (
+      <Button size="lg" color={ink} disabled={blocked} onClick={act.ticket}>
+        Take back my 1 XLM
+      </Button>
+    );
   if (p.merged)
     return (
       <Alert color="teal" title="Deposit returned">
@@ -499,15 +544,17 @@ function Deposit({ p, role, act, blocked }) {
   if (stranded(p))
     return (
       <Alert color="orange" title="Your deposit didn’t come back">
-        It returns together with the customer’s refund, and that didn’t work
-        this time. You can still get it if the customer agrees.
+        It could only be sent once, and that didn’t work.{" "}
+        {p.version >= 4 && "You can still get it if the customer agrees."}
       </Alert>
     );
   return (
     <Text size="sm" className="quiet">
-      {used(p) === p.visits || !p.rows
-        ? `Your ${deposit} XLM deposit comes back by itself in about a minute.`
-        : `Your ${deposit} XLM deposit comes back by itself after the end date, together with your customer’s refund.`}
+      {older(p)
+        ? `Your ${depositOf(p)} XLM deposit comes back by itself after the end date.`
+        : used(p) === p.visits || !p.rows
+          ? `Your ${depositOf(p)} XLM deposit comes back by itself in about a minute.`
+          : `Your ${depositOf(p)} XLM deposit comes back by itself after the end date, together with your customer’s refund.`}
     </Text>
   );
 }

@@ -1,13 +1,15 @@
 // Live Testnet checks for the automatic refund. Run with npm run test:refund.
 // Name one or more scenarios to run only those.
 import assert from "node:assert/strict";
-import { Operation } from "@stellar/stellar-sdk";
+import { Keypair, Operation } from "@stellar/stellar-sdk";
 import { send as pay } from "../demo/net.mjs";
 import { discover, prepare, submit as recover } from "../recovery/ledger.mjs";
+import * as legacy from "../checkout/legacy.mjs";
 import { sweep } from "../checkout/keeper.mjs";
 import { sendDue } from "../checkout/refund.mjs";
 import {
   approveEnding,
+  clock,
   due,
   ending,
   fallback,
@@ -25,6 +27,7 @@ import {
   approve,
   checkIn,
   free,
+  load,
   month,
   people,
   propose,
@@ -199,7 +202,55 @@ async function largest() {
   assert.equal((await states(pass)).filter((s) => s === "Refunded").length, 19);
   return pass.hash;
 }
+// A pass in the previous format can still be used to the end. Its deposit
+// returns by itself, and the customer claims the rest.
+async function older() {
+  const [provider, customer] = await people(2),
+    joint = Keypair.random(),
+    { now, ledger } = await clock();
+  const hash = await submit(
+    "older offer",
+    legacy.offer(
+      {
+        provider: provider.publicKey(),
+        customer: customer.publicKey(),
+        joint: joint.publicKey(),
+        service: 0,
+        visits: 3,
+        price: 15000000n,
+        cutoff: now + 100,
+        closes: now + 40,
+        maxLedger: ledger + 5,
+      },
+      next(await load(provider)),
+    ),
+    provider,
+    joint,
+  );
+  const pass = { name: "older", hash, provider, customer },
+    offered = await read(hash);
+  await submit(
+    "older purchase",
+    legacy.fund(offered, next(await load(customer))),
+    customer,
+  );
+  await checkIn(pass);
+  await checkIn(pass);
+  const p = await read(hash);
+  assert.equal(due(p), null);
+  await until((c) => c.now > p.cutoff && c.ledger > p.maxLedger);
+  await sendDue(await read(hash));
+  const { entries } = await discover(customer.publicKey());
+  assert.equal(entries.length, 1);
+  const intent = await prepare(customer.publicKey(), entries);
+  intent.unsigned.sign(customer);
+  await recover(intent, intent.unsigned.toXDR());
+  assert.deepEqual(await states(pass), ["Paid", "Paid", "Recovered"]);
+  assert.ok((await read(hash)).merged);
+  return hash;
+}
 const runs = {
+  older,
   automatic,
   unsold,
   allPaid,

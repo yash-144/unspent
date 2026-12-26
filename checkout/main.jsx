@@ -158,6 +158,9 @@ function App() {
       steps.approveVisit(hash, raw, address),
     ),
     settle: settleNow,
+    ticket: step("Releasing your 1 XLM", () =>
+      steps.returnTicket(hash, address),
+    ),
     request: () =>
       work("Preparing the payment link", async () => {
         const xdr = await steps.requestVisit(hash, address);

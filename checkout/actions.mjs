@@ -5,6 +5,7 @@ import { network, short, spendable } from "../recovery/ledger.mjs";
 import { stroops } from "../demo/terms.mjs";
 import { openRegistry } from "./registry.mjs";
 import { sign } from "./wallet.mjs";
+import { reclaimTicket } from "./legacy.mjs";
 import {
   approveEnding,
   approveRequest,
@@ -14,16 +15,15 @@ import {
   deposit,
   ending,
   next,
+  nextVisit,
   offer,
+  older,
   parse,
   purchase,
   read,
   refundable,
   total,
   unused,
-  used,
-  version,
-  visit,
 } from "./protocol.mjs";
 
 // What the customer must have free to buy, in stroops. The deposit pays the
@@ -71,7 +71,10 @@ export async function createOffer({
 }
 async function open(hash) {
   const p = await read(hash);
-  check(p.version === version, "This is an old pass. You can only look at it.");
+  check(
+    p.version >= 2,
+    "This pass is from the first version. You can only look at it.",
+  );
   return p;
 }
 export async function buy(hash, address, quotedReserve) {
@@ -80,6 +83,10 @@ export async function buy(hash, address, quotedReserve) {
   check(
     !p.merged && !p.rows && p.customer === address && p.now < p.closes,
     "This offer was already bought, or it’s too late to buy it.",
+  );
+  check(
+    !older(p),
+    "This offer was made before automatic refunds. Ask the business for a new one.",
   );
   check(
     p.reserve === quotedReserve,
@@ -102,7 +109,7 @@ async function openVisit(hash) {
 export async function requestVisit(hash, address) {
   const p = await openVisit(hash);
   check(p.provider === address, "Only the business can ask for a payment.");
-  return (await sign(visit(p, used(p), next(p)), address)).toXDR();
+  return (await sign(nextVisit(p), address)).toXDR();
 }
 export async function approveVisit(hash, xdr, address) {
   const p = await openVisit(hash),
@@ -137,4 +144,19 @@ export async function agreeEnding(hash, xdr, address) {
   // The provider must still exist to receive the deposit.
   await network.loadAccount(p.provider);
   return sign(t, address);
+}
+// Before format 5 an unsold offer also held 1 XLM for a one-use ticket.
+export async function returnTicket(hash, address) {
+  const p = await open(hash);
+  check(
+    p.ticket &&
+      p.provider === address &&
+      !p.rows &&
+      !p.reclaimed &&
+      !p.externalTicket &&
+      p.now >= p.closes,
+    "There’s nothing to take back yet. Refresh and check again.",
+  );
+  const account = await network.loadAccount(p.provider);
+  return sign(reclaimTicket(p, next(account)), address);
 }
