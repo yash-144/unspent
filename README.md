@@ -105,6 +105,7 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 | `npm test` | Offline signer, offer, payment, deadline, reserve and recovery tests |
 | `node checkout/verify.mjs` | Read-only verification of 18 receipts from the film, the earlier Varial run and an unused offer |
 | `npm run test:practice` | Walks the practice checkout as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
+| `npm run test:customers` | Live Testnet check of three customers with open requests at once. About three minutes. |
 | `npm run test:package` | Live Testnet checks of a 30-day package and a 20-visit package. About two minutes. |
 | `npm run test:ticket` | Live Testnet [attack tests on the one-use ticket](docs/checkout.md#attack-the-ticket-on-testnet) |
 | `npm run test:checkout` | Two disposable signers with simulated extension messages. Requires Chrome and the [two local servers](docs/checkout.md) |
@@ -120,7 +121,7 @@ Anyone prepaying a provider for a series of services, including driving lessons,
 
 ## Boundaries and next steps
 
-This is a local hackathon prototype. Packages are priced in test XLM only. Stellar [resets Testnet](https://developers.stellar.org/docs/networks) a few times a year, so a package with a long deadline can be wiped before it ends. An unsold offer keeps the provider’s 2.501 XLM deposit locked until its deadline. In practice checkout, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
+This is a local hackathon prototype. Packages are priced in test XLM only. Stellar [resets Testnet](https://developers.stellar.org/docs/networks) a few times a year, so a package with a long deadline can be wiped before it ends. An unsold offer keeps the provider’s 2.505 XLM deposit locked until its deadline. In practice checkout, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
 
 [Product](docs/product.md) · [Mantine UX specification](docs/interface.md) · [System design and trust boundaries](docs/engineering.md) · [Phased delivery and test gates](docs/delivery.md) · [MIT license](LICENSE)
 

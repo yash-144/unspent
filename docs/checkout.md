@@ -33,10 +33,10 @@ The provider chooses these when creating an offer.
 | Recovery opens after | 1 to 180 days, or 3, 4 or 10 minutes for a quick test |
 | Offer open for funding | Up to 24 hours, or half the deadline if that is shorter. Quick tests close a minute before recovery. |
 
-The offer transaction records them in its public memo. `U3/0/1801000000/10/40.50` means format 3, driving lessons, the deadline in Unix time, ten visits at 40.50 XLM. The page rebuilds the entire offer from those terms and compares hashes, so a changed price, count or date is rejected before anyone signs. The ledger then holds one balance per visit, each with that price and deadline.
+The offer transaction records them in its public memo. `U4/0/1801000000/10/40.50` means format 4, driving lessons, the deadline in Unix time, ten visits at 40.50 XLM. The page rebuilds the entire offer from those terms and compares hashes, so a changed price, count or date is rejected before anyone signs. The ledger then holds one balance per visit, each with that price and deadline.
 
 - The customer temporarily needs 1 XLM of network reserve per visit on top of the price. A ten-visit pass at 40.50 XLM needs 415.0011 XLM available and returns 10 XLM of that as visits are paid or recovered.
-- An unsold offer releases the provider's ticket reserve once funding closes. The 2.501 XLM deposit stays locked until the deadline, because the ledger only authorized its return after that date.
+- An unsold offer releases the provider's ticket reserve once funding closes. The 2.505 XLM deposit stays locked until the deadline, because the ledger only authorized its return after that date.
 - The browser that created an offer lists it on the home page. Only public terms are stored. Clearing site data removes the list, so save the link too.
 - Stellar resets Testnet two to four times a year. A long package can disappear with it.
 
@@ -49,12 +49,12 @@ Amounts below are for the default package of three visits at 2 XLM.
 
 | Stage | Test XLM committed | Maximum network fee |
 | --- | --- | --- |
-| Provider setup | 2.501 in the joint account, 1 reserved for the two-claimant ticket, 0.0000001 transferred on ticket claim | 0.0005 |
+| Provider setup | 2.505 in the joint account, 1 reserved for the two-claimant ticket, 0.0000001 transferred on ticket claim | 0.0005 |
 | Customer funding | 6 across three balances plus 3 in temporary reserves at the tested base reserve | 0.0004 |
 | Provider visit request | 2 from the selected balance to the provider on approval | 0.0002 |
 | Customer recovery | 4 back to the customer for two unused visits | 0.0002 |
 | Expired unused ticket | 0.0000001 back to provider and 1 released from reserve | 0.0001 |
-| Account closure | 2.501 back to provider before fee | 0.0001 |
+| Account closure | 2.505 back to provider, less check-in and closing fees | 0.0001 |
 
 Provider setup requires more temporary XLM than the original prototype. The benefit is an independent route to return it. Keep the provider account open. A missing destination can cause an applied transaction to fail and consume its preauthorization. The app checks that the destination exists before broadcasting, which cannot eliminate a race. A closed account returns a 404 lookup, so the app requires the successful merge receipt to confirm closure. Old version 1 offers are read-only here and cannot gain this authorization retroactively.
 
@@ -62,15 +62,21 @@ Provider setup requires more temporary XLM than the original prototype. The bene
 
 The offer link contains the hash of a confirmed setup transaction. The memo identifies the version, service and cutoff. The app reconstructs the transaction and checks the current joint account for two independent signers with equal weight and thresholds of two. Version 2 adds one weight-two [pre-authorized transaction](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). It matches only an account merge to the provider after the cutoff. It cannot authorize early claims. The link identifies accounts, without certifying the business behind them.
 
-The setup transaction has an exclusive maximum ledger M. The joint account starts below sequence M × 2³². Provider-sourced visits leave this sequence untouched. The merge uses that fixed target sequence, a minimum account sequence of 1 and minimum ledger M + 1, so the full transaction is known when the account is created. The setup window is twelve ledgers. If wallet review takes too long, check the receipt before creating a fresh offer. See [Stellar preconditions](https://developers.stellar.org/docs/learn/fundamentals/transactions/operations-and-transactions) and [merge constraints](https://developers.stellar.org/docs/learn/fundamentals/transactions/list-of-operations).
+The setup transaction has an exclusive maximum ledger M. The joint account starts below sequence M × 2³². Each check-in raises it by one, which can never reach that target. The merge uses that fixed target sequence, a minimum account sequence of 1 and minimum ledger M + 1, so the full transaction is known when the account is created. The setup window is twelve ledgers. If wallet review takes too long, check the receipt before creating a fresh offer. See [Stellar preconditions](https://developers.stellar.org/docs/learn/fundamentals/transactions/operations-and-transactions) and [merge constraints](https://developers.stellar.org/docs/learn/fundamentals/transactions/list-of-operations).
 
 The first operation of funding claims a one-stroop ticket. A second funding transaction cannot claim the same ticket. Claiming the ticket elsewhere invalidates the offer. Setup, funding and visit status come from Horizon history. A missing balance alone never counts as a paid visit. If history is unavailable, check the original transaction receipts. A Testnet reset can erase them.
 
-A request carries a provider-signed transaction in the URL fragment. The customer checks its complete transaction hash against a locally constructed payment using the current provider sequence. Approval adds the customer's signature. A provider transaction can invalidate an outstanding request. Ask for a fresh link if that happens. A local decline is neither a permanent revocation nor a shared dispute. The ledger cannot determine attendance.
+A request carries a provider-signed transaction in the URL fragment. The customer checks its complete transaction hash against a locally constructed payment using the joint account’s next sequence number. Approval adds the customer's signature. The joint account belongs to one pass and neither side can use it alone, so a provider’s other customers and payments leave the request valid. Paying one visit voids any other open request on the same pass. A local decline is neither a permanent revocation nor a shared dispute. The ledger cannot determine attendance.
 
 ## Repeat the automated browser test
 
 With both servers running and Google Chrome installed, run `npm run test:checkout`. Allow several minutes for Friendbot and the ledger cutoff. The script runs two isolated mobile-sized browser contexts. The installed Varial SDK exchanges messages with a test double that signs with two disposable keys. No extension credentials are used. The transactions, signatures, fees and receipts are real Testnet operations. Separately run `npm test` for modified terms, signer changes, altered payees, added operations, expiry and replay checks.
+
+## Several customers at once
+
+Until December 27, 2026 a check-in used the provider's own sequence number, so any other provider transaction voided it. A provider with two learners would have hit this often. New offers issue check-ins from the pass's joint account, which also pays their fee from the provider's deposit. The deposit rose from 2.501 to 2.505 XLM so it covers 20 check-ins and the return at the fee limit. Offers in earlier formats keep their original behavior.
+
+`npm run test:customers` proves it on Testnet. Three customers held a request each while the provider made [another payment](https://horizon-testnet.stellar.org/transactions/c0177a89b0985284a39ba0963bf7fee2ae3065b8759f72d9e24a130422eecc39). They then approved in reverse order with their original links · [third](https://horizon-testnet.stellar.org/transactions/571d717378ad42bf55de028dab8ad7fc5136ed65078e4a1355f7a5dbb9ea15b3) · [second](https://horizon-testnet.stellar.org/transactions/ac8857e08c68230164690bc78851d658a5c976f53e813fd628716a17f704b004) · [first](https://horizon-testnet.stellar.org/transactions/0a1d6b15490bc0625dc58d944fa2b6945c7fa79b6930cd1c2fab4a93b2c3c803). Stellar refused a check-in signed by only the provider or only the customer, and the deposit return authorized at setup still worked after two check-ins.
 
 ## Attack the ticket on Testnet
 
