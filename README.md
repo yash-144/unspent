@@ -2,19 +2,21 @@
 
 **What happens to your prepaid lessons if the school closes after the first one?**
 
-Unspent lets customers fund services individually inside one prepaid package. A provider earns one payment when both sides approve a visit. After the agreed deadline, the customer can reclaim unused amounts without the provider's signature.
+Unspent lets customers fund services individually inside one prepaid package. At check-in, both parties approve one payment. The provider waits for confirmation before starting. A paid visit cannot be reclaimed if the service falls through. After the agreed deadline, the customer can reclaim unused amounts without the provider's signature.
 
-[Watch the one-minute demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
+[Watch the two-wallet demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Captions](media/unspent.srt) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
 
 ![Unspent showing a three-lesson package and the shutdown test](media/cover.png)
 
-**Try two-party checkout.** Run `npm run checkout` after installation. The [two-profile walkthrough and receipts](docs/checkout.md) cover the provider offer, customer funding, signed visit request and independent recovery. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet. Verify all four receipts with `node checkout/verify.mjs`.
+**Try two-party checkout.** Run `npm run checkout` after installation. The [two-profile walkthrough and receipts](docs/checkout.md) cover the provider offer, customer funding, signed visit request and independent recovery. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet. Verify the purchased pass and an expired, never-purchased offer with `node checkout/verify.mjs`.
 
 **Try recovery on its own.** Run `npm run recovery` after installation. Open [the recovery page](http://127.0.0.1:4174) and create a practice wallet. You can reclaim one balance at a time with the booking demo stopped. [Instructions and receipts](docs/recovery.md)
 
+**Why offer this to instructors?** The instructor can see that the block is funded and confirm payment before teaching. The learner retains a way to recover unpaid visits after expiry. [Four provider comparisons and a pilot plan](docs/merchant-validation.md) explain the tradeoffs. No commercial adoption is claimed.
+
 ## How to run
 
-Use **Node.js 22.12+** with npm (tested locally with Node 26.13.1). Internet access is required for the public Stellar Testnet Horizon service and Friendbot. No environment variables, API keys, wallet installation or real funds are needed.
+Use **Node.js 22.12+** with npm (tested locally with Node 26.13.1). Internet access is required for the public Stellar Testnet Horizon service and Friendbot. The automated guide needs no environment variables, API keys, wallet installation or real funds. The separate flow in the film requires two funded Varial Testnet profiles.
 
 Clone and install once.
 
@@ -24,7 +26,7 @@ cd unspent
 npm ci
 ```
 
-Start the demo with one command.
+Start the automated shutdown guide with one command.
 
 ```sh
 npm run demo
@@ -34,7 +36,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173), select an example and choose **Run
 
 The local guide runs a live automated exercise. It creates disposable identities, simulates the signatures of the parties, and submits real transactions to Stellar Testnet. Test XLM has no monetary value. One run is shared across local tabs. Never enter personal credentials.
 
-## The shutdown test
+## The automated shutdown test
 
 1. A fresh customer funds three [claimable balances](https://developers.stellar.org/docs/build/guides/transactions/claimable-balances) of 2 test XLM each. The demo uses a 45-second cutoff measured from a reference ledger.
 2. Stellar rejects a provider-only attempt. Both scripted signers then authorize one atomic claim and payment. The provider receives 2 XLM.
@@ -45,7 +47,7 @@ Closure does not unlock funds. The agreed deadline does. The demo automates subm
 
 ## Verify the recorded run
 
-The captioned video uses screen captures of one Testnet run on 26 December 2026 with waiting time shortened. The transaction links below are from that run. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
+The captioned video uses screen captures of one Testnet run on 26 December 2026 with waiting time shortened. See the [five film receipts and three unused-offer receipts](docs/checkout.md#varial-extension-run). Run `node checkout/verify.mjs` to check all eight. The table below covers the separate automated shutdown guide. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
 
 | UTC | Operation | Horizon transaction |
 |---|---|---|
@@ -58,7 +60,9 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 
 | Command | What it checks |
 |---|---|
-| `npm test` | Offline predicate, amount and fee tests |
+| `npm test` | Offline signer, offer, payment, deadline, reserve and recovery tests |
+| `node checkout/verify.mjs` | Read-only verification of the film and unused offer receipts |
+| `npm run test:checkout` | Two disposable signers with simulated extension messages. Requires Chrome and the [two local servers](docs/checkout.md) |
 | `npm run build` | Build the React guide |
 | `node demo/verify.mjs` | Read-only replay check of signer thresholds, predicates, balance IDs, ledger times, recipient and net recovery against [public run data](docs/run.ndjson) |
 | `node demo/check.mjs` | Fresh headless Testnet run with new accounts and hashes. Look for PASS. |

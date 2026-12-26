@@ -1,0 +1,84 @@
+1
+00:00:00,000 --> 00:00:05,000
+Three lessons. One taken.
+If the school closes tomorrow, who returns the money for the other two?
+
+2
+00:00:05,000 --> 00:00:09,000
+An offer for three lessons.
+The school creates a pass for one customer and shares its link.
+
+3
+00:00:09,000 --> 00:00:13,500
+Three separate balances.
+Each lesson costs 2 XLM. The customer reviews the deadline and reserves.
+
+4
+00:00:13,500 --> 00:00:17,500
+Lock 6 XLM.
+The customer signs in Varial. The school cannot collect the whole package.
+
+5
+00:00:17,500 --> 00:00:21,250
+Meet first.
+At the start of the lesson, the school requests payment for that lesson only.
+
+6
+00:00:21,250 --> 00:00:24,750
+One signature.
+The school signs a request for 2 XLM. The funds stay locked.
+
+7
+00:00:24,750 --> 00:00:29,750
+Ready to start?
+Payment is final for this lesson. The other two stay protected.
+
+8
+00:00:29,750 --> 00:00:33,250
+Two signatures.
+The customer approves the same payment in a separate wallet.
+
+9
+00:00:33,250 --> 00:00:37,250
+Start the lesson.
+The school waits for a confirmed payment before teaching.
+
+10
+00:00:37,250 --> 00:00:41,250
+The school closes.
+We close every checkout tab. Can the customer still recover 4 XLM?
+
+11
+00:00:41,250 --> 00:00:46,250
+Find both balances.
+A separate page finds both balances by wallet address. They stay locked until expiry.
+
+12
+00:00:46,250 --> 00:00:50,250
+Time to claim.
+After expiry the customer selects the two unused balances and reviews the fee.
+
+13
+00:00:50,250 --> 00:00:53,750
+One signature.
+Only the customer signs. The school has no role in recovery.
+
+14
+00:00:53,750 --> 00:00:58,750
+3.99998 XLM back.
+The wallet receives 4 XLM less a 0.00002 XLM fee. No unused balances remain.
+
+15
+00:00:58,750 --> 00:01:03,250
+Reserve released.
+After expiry, the school gets its 2.501 XLM deposit back, less the network fee.
+
+16
+00:01:03,250 --> 00:01:06,750
+One paid. Two recovered.
+The original pass now shows a receipt for every visit.
+
+17
+00:01:06,750 --> 00:01:12,250
+Check the proof.
+Inspect the transaction signatures and deadlines on Stellar Testnet.
