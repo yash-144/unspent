@@ -1,5 +1,7 @@
 # Unspent
 
+[![Checks](https://github.com/yash-144/unspent/actions/workflows/checks.yml/badge.svg)](https://github.com/yash-144/unspent/actions/workflows/checks.yml)
+
 **Buy the package. Pay per visit.**
 
 You pay upfront for ten driving lessons, eight physiotherapy sessions or a course of salon visits. After the first one, the business closes. Who gives you the rest back?
@@ -10,7 +12,7 @@ Unspent splits one prepaid package into a payment for each visit. At check-in, b
 
 [Watch the demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Captions](media/unspent.srt) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
 
-The 71-second film walks through demo mode, then repeats the flow with two real Varial wallets. It is an edited, silent sequence of screen captures.
+The 71-second film was recorded before refunds became automatic, so it shows the customer claiming by hand. It walks through demo mode, then repeats the flow with two real Varial wallets. It is an edited, silent sequence of screen captures.
 
 ![Unspent checkout, offering demo wallets or a Varial connection](media/cover.png)
 
