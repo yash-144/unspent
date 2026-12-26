@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.log
+*.local
+.env*
+!.env.example
+.DS_Store
+coverage/
+.vite/
+# Earlier design and research work stays local
+/plans/
+/validation/
