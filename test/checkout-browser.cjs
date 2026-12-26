@@ -96,13 +96,13 @@ const click = (p, name) => p.getByRole("button", { name, exact: true }).click(),
     console.log("funded");
     await a.reload();
     await connect(a);
-    await click(a, "Request visit 1");
+    await click(a, "Request check-in 1");
     const req = await a.getByLabel("Signed visit link").inputValue();
     await b.goto(req);
     await wait(800);
     await b.waitForLoadState("networkidle");
     await connect(b);
-    await click(b, "Decline request");
+    await click(b, "Leave unpaid");
     await wait(800);
     await b.waitForLoadState("networkidle");
     await see(b, "Reserved");
@@ -111,7 +111,7 @@ const click = (p, name) => p.getByRole("button", { name, exact: true }).click(),
     await wait(800);
     await b.waitForLoadState("networkidle");
     await connect(b);
-    await click(b, "Approve 2 XLM");
+    await click(b, "Pay 2 XLM now");
     await see(b, "Paid");
     console.log("paid");
     await b.reload();
@@ -172,7 +172,11 @@ const click = (p, name) => p.getByRole("button", { name, exact: true }).click(),
     await a.reload();
     await see(a, "Recovered");
     assert.equal(await a.getByText("Recovered", { exact: true }).count(), 2);
-    console.log("PASSED");
+    await click(a, "Return provider reserve");
+    await a.getByText(/Account closed/).waitFor();
+    const closed = await read(offer.split("#")[1]);
+    assert.ok(closed.merged);
+    console.log("PASSED", closed.merged);
   } finally {
     for (const p of [a, b])
       if (p) console.log((await p.locator("body").innerText()).slice(-850));

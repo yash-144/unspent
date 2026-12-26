@@ -5,8 +5,11 @@ import {
   TransactionBuilder,
   Operation,
   Asset,
+  StrKey,
 } from "@stellar/stellar-sdk";
 import {
+  mergeReserve,
+  reclaimTicket,
   offer,
   terms,
   parse,
@@ -29,6 +32,7 @@ const p = terms(
         customer: c.publicKey(),
         joint: j.publicKey(),
         service: 1,
+        maxLedger: 6457350,
         cutoff,
       },
       "100",
@@ -57,7 +61,13 @@ test("reject additional live signers or weaker thresholds", () => {
     signers: [p.customer, p.provider].map((key) => ({ key, weight: 1 })),
     thresholds: { low_threshold: 2, med_threshold: 2, high_threshold: 2 },
   };
+  assert.throws(() => verifyJoint(p, a));
+  a.signers.push({
+    key: StrKey.encodePreAuthTx(mergeReserve(p).hash()),
+    weight: 2,
+  });
   verifyJoint(p, a);
+  assert.throws(() => verifyJoint({ ...p, cutoff: cutoff - 1 }, a));
   a.thresholds.med_threshold = 1;
   assert.throws(() => verifyJoint(p, a));
   a.thresholds.med_threshold = 2;
@@ -101,4 +111,20 @@ test("reject a different balance, elapsed window, replay, changed recipient and 
     bad.sign(m);
     assert.throws(() => approveRequest(p, id, bad, "101", 1));
   }
+});
+
+test("reserve return is time locked, targets only the provider and cannot consume a visit", () => {
+  const tx = parse(mergeReserve(p).toXDR());
+  assert.equal(tx.operations.length, 1);
+  assert.equal(tx.operations[0].type, "accountMerge");
+  assert.equal(tx.operations[0].destination, p.provider);
+  assert.equal(tx.source, p.joint);
+  assert.equal(Number(tx.timeBounds.minTime), cutoff);
+  assert.ok(tx.ledgerBounds.minLedger > p.maxLedger);
+  assert.equal(BigInt(tx.sequence), BigInt(p.maxLedger) << 32n);
+  assert.equal(String(tx.minAccountSequence), "1");
+  const back = reclaimTicket(p, "98");
+  assert.equal(back.operations[0].balanceId, p.ticket);
+  assert.equal(back.source, p.provider);
+  assert.equal(Number(back.timeBounds.minTime), cutoff - 60);
 });

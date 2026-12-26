@@ -24,17 +24,44 @@ export const parse = (x) => B.fromXDR(x, net),
 export function check(ok, message = "Unexpected transaction. Nothing signed.") {
   if (!ok) throw Error(message);
 }
-function build(source, seq, end, ops, memo) {
+function build(source, seq, end, ops, memo, maxLedger) {
   const b = new B(new Account(source, String(BigInt(seq) - 1n)), {
     fee,
     networkPassphrase: net,
     timebounds: { minTime: 0, maxTime: end },
   });
+  if (maxLedger) b.setLedgerbounds(0, maxLedger);
   if (memo) b.addMemo(Memo.text(memo));
   for (const op of ops) b.addOperation(op);
   return b.build();
 }
-export function offer({ provider, customer, joint, service, cutoff }, seq) {
+// The account is created before maxLedger, so its initial sequence is
+// below this fixed target. The merge can execute only in a later ledger.
+export function mergeReserve({ joint, provider, cutoff, maxLedger }) {
+  check(Number.isInteger(maxLedger) && maxLedger > 0 && maxLedger < 2147483647);
+  return new B(new Account(joint, String((BigInt(maxLedger) << 32n) - 1n)), {
+    fee,
+    networkPassphrase: net,
+    timebounds: { minTime: cutoff, maxTime: 0 },
+  })
+    .setLedgerbounds(maxLedger + 1, 0)
+    .setMinAccountSequence("1")
+    .addOperation(O.accountMerge({ destination: provider }))
+    .build();
+}
+export function reclaimTicket(p, seq) {
+  return new B(new Account(p.provider, String(BigInt(seq) - 1n)), {
+    fee,
+    networkPassphrase: net,
+    timebounds: { minTime: p.cutoff - 60, maxTime: 0 },
+  })
+    .addOperation(O.claimClaimableBalance({ balanceId: p.ticket }))
+    .build();
+}
+export function offer(p, seq) {
+  const { provider, customer, joint, service, cutoff, maxLedger } = p;
+  const modern = p.version !== 1;
+  const before = C.predicateBeforeAbsoluteTime(String(cutoff - 60));
   check(
     new Set([provider, customer, joint]).size === 3 &&
       [provider, customer, joint].every((a) =>
@@ -53,11 +80,22 @@ export function offer({ provider, customer, joint, service, cutoff }, seq) {
     seq,
     cutoff - 60,
     [
-      O.createAccount({ destination: joint, startingBalance: "2" }),
+      O.createAccount({
+        destination: joint,
+        startingBalance: modern ? "2.501" : "2",
+      }),
       O.setOptions({
         source: joint,
         signer: { ed25519PublicKey: customer, weight: 1 },
       }),
+      ...(modern
+        ? [
+            O.setOptions({
+              source: joint,
+              signer: { preAuthTx: mergeReserve(p).hash(), weight: 2 },
+            }),
+          ]
+        : []),
       O.setOptions({
         source: joint,
         signer: { ed25519PublicKey: provider, weight: 1 },
@@ -69,21 +107,28 @@ export function offer({ provider, customer, joint, service, cutoff }, seq) {
       O.createClaimableBalance({
         asset: native,
         amount: "0.0000001",
-        claimants: [new C(customer)],
+        claimants: modern
+          ? [new C(customer, before), new C(provider, C.predicateNot(before))]
+          : [new C(customer)],
       }),
     ],
-    `Unspent1/${service}/${cutoff}`,
+    `Unspent${modern ? 2 : 1}/${service}/${cutoff}`,
+    modern ? maxLedger : undefined,
   );
 }
 export function terms(t) {
-  const [, service, cutoff] = String(t.memo.value).split("/");
+  const [prefix, service, cutoff] = String(t.memo.value).split("/");
+  const version = prefix === "Unspent1" ? 1 : 2;
+  const index = version === 1 ? 3 : 4;
   const p = {
+    version,
+    maxLedger: t.ledgerBounds?.maxLedger,
     provider: t.source,
-    customer: t.operations[3]?.claimants?.[0]?.destination,
+    customer: t.operations[index]?.claimants?.[0]?.destination,
     joint: t.operations[0]?.destination,
     service: Number(service),
     cutoff: Number(cutoff),
-    ticket: t.getClaimableBalanceId(3),
+    ticket: t.getClaimableBalanceId(index),
   };
   check(
     digest(t) === digest(offer(p, t.sequence)),
@@ -95,7 +140,13 @@ export function verifyJoint(p, a) {
   const live = a.signers.filter((s) => s.weight > 0);
   check(
     a.id === p.joint &&
-      live.length === 2 &&
+      live.length === (p.version === 1 ? 2 : 3) &&
+      (p.version === 1 ||
+        live.some(
+          (s) =>
+            s.weight === 2 &&
+            s.key === StrKey.encodePreAuthTx(mergeReserve(p).hash()),
+        )) &&
       [p.customer, p.provider].every((k) =>
         live.some((s) => s.key === k && s.weight === 1),
       ) &&
@@ -161,6 +212,7 @@ export async function clock() {
     records: [r],
   } = await network.ledgers().order("desc").limit(1).call();
   return {
+    ledger: r.sequence,
     now: Date.parse(r.closed_at) / 1000,
     reserve: BigInt(r.base_reserve_in_stroops),
   };
@@ -200,13 +252,33 @@ export async function read(hash) {
     p.cutoff <= Date.parse(r.created_at) / 1000 + 600,
     "Offer exceeds the maximum Testnet window.",
   );
-  verifyJoint(p, await network.loadAccount(p.joint));
+  if (p.version === 2) {
+    check(
+      p.maxLedger > r.ledger_attr && p.maxLedger <= r.ledger_attr + 12,
+      "Unexpected cleanup window.",
+    );
+  }
+  try {
+    verifyJoint(p, await network.loadAccount(p.joint));
+  } catch (e) {
+    if (p.version !== 2 || e.response?.status !== 404) throw e;
+    const h = digest(mergeReserve(p)),
+      receipt = await network.transactions().transaction(h).call();
+    check(receipt.successful && receipt.hash === h, "Missing reserve receipt.");
+    p.merged = h;
+    p.mergeFee = BigInt(receipt.fee_charged);
+  }
   const funding = await consumed(p.ticket);
+  if (
+    funding &&
+    p.version === 2 &&
+    digest(funding) === digest(reclaimTicket(p, funding.sequence))
+  )
+    return { ...p, reclaimed: digest(funding), ...(await clock()) };
   if (!funding) return { ...p, ...(await clock()) };
-  check(
-    digest(funding) === digest(fund(p, funding.sequence)),
-    "Offer ticket spent outside checkout.",
-  );
+  // An out-of-band ticket claim must not hide the provider's exit.
+  if (digest(funding) !== digest(fund(p, funding.sequence)))
+    return { ...p, externalTicket: digest(funding), ...(await clock()) };
   const rows = await Promise.all(
     [1, 2, 3].map(async (n) => {
       const id = funding.getClaimableBalanceId(n),

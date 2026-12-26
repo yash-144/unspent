@@ -49,6 +49,8 @@ Normal stages are `idle → setup → funding → checking → paying → paid �
 
 ### Accounts and authority
 
+The table describes the scripted proof. [Version 2 checkout](checkout.md) also authorizes a single time-locked account merge. Only the two human signers can release a visit together.
+
 | Actor | Responsibility |
 |---|---|
 | Customer C | Funds the package, approves individual redemptions and can recover unused balances after expiry. |
@@ -100,7 +102,7 @@ Independent recovery client ───────────┘
 ```
 
 - **Customer client** reviews the package terms, displays reserve and fee requirements, approves delivery one unit at a time and distinguishes a pending request from a completed payment.
-- **Provider client** creates an offer, requests payment for a delivered visit, co-signs the exact proposal and sees confirmed receipts. Never count a customer click as earnings.
+- **Provider client** creates an offer, requests payment at check-in before starting, co-signs the exact proposal and sees confirmed receipts. Never count a customer click as earnings.
 - **Coordinator** builds narrowly defined envelopes, relays signatures, serializes requests for each balance and reconciles ledger outcomes. It has no signing weight on J. Its database supports the experience, while the ledger determines who can claim.
 - **Ledger reader** verifies account configuration, claimants, predicates, transaction outcomes and actual payments. Record the observed ledger number with each read.
 - **Recovery client** ships separately as a downloadable tool or independently hosted client. It reads public Stellar data directly and uses the customer's own signer. It must work with the application server stopped, fresh local storage and no provider API. A user whose only signer is hosted by the failed application would still be stranded.

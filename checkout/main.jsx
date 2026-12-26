@@ -23,6 +23,8 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { connect, sign } from "./wallet.mjs";
 import {
   services,
+  mergeReserve,
+  reclaimTicket,
   offer,
   read,
   clock,
@@ -125,15 +127,16 @@ function App() {
   }
   async function create() {
     const account = await network.loadAccount(address),
-      { now, reserve } = await clock();
+      { now, reserve, ledger } = await clock();
     check(
-      reserve === 5000000n && spendable(account, reserve) >= 25004001n,
+      reserve === 5000000n && spendable(account, reserve) >= 35015001n,
       "Check the base reserve and available XLM.",
     );
     const joint = Keypair.random();
     const t = offer(
       {
         customer,
+        maxLedger: ledger + 12,
         provider: address,
         joint: joint.publicKey(),
         service: Number(service),
@@ -144,11 +147,37 @@ function App() {
     t.sign(joint);
     await send(await sign(t, address));
   }
+  async function cleanup(ticket) {
+    const fresh = await refresh();
+    check(fresh.version === 2);
+    const account = await network.loadAccount(fresh.provider);
+    if (ticket) {
+      check(
+        !fresh.rows &&
+          !fresh.reclaimed &&
+          !fresh.externalTicket &&
+          fresh.now >= fresh.cutoff - 60 &&
+          provider,
+      );
+      await send(await sign(reclaimTicket(fresh, next(account)), address));
+    } else {
+      check(
+        !fresh.merged &&
+          fresh.now >= fresh.cutoff &&
+          fresh.ledger > fresh.maxLedger,
+        "Refresh after expiry.",
+      );
+      await send(mergeReserve(fresh));
+    }
+  }
   async function lock() {
     const a = await network.loadAccount(address),
       fresh = await refresh();
     check(
-      !fresh.rows &&
+      fresh.version === 2 &&
+        !fresh.reclaimed &&
+        !fresh.externalTicket &&
+        !fresh.rows &&
         fresh.customer === address &&
         fresh.now < fresh.cutoff - 60,
       "Offer already funded or expired.",
@@ -164,7 +193,8 @@ function App() {
     const fresh = await refresh(),
       a = await network.loadAccount(fresh.provider);
     check(
-      fresh.now < fresh.cutoff &&
+      fresh.version === 2 &&
+        fresh.now < fresh.cutoff &&
         fresh.rows.some((r) => r.id === id && r.state === "Reserved"),
       "Visit unavailable.",
     );
@@ -276,10 +306,11 @@ function App() {
                   allowDeselect={false}
                 />
                 <Text>
-                  Creating the joint account commits 2 XLM indefinitely. The
-                  single-use ticket costs 0.0000001 XLM and reserves 0.5 XLM
-                  until claimed. Fee limit 0.0004 XLM. Each visit costs the
-                  provider up to 0.0002 XLM in fees.
+                  Set aside 2.501 XLM for the joint account and 1 XLM in ticket
+                  reserves. The ticket transfers 0.0000001 XLM. Return the
+                  account balance after expiry, less its fee. Reclaim an unused
+                  ticket separately. Save the offer link. Setup fee limit 0.0005
+                  XLM, each check-in up to 0.0002 XLM.
                 </Text>
                 {btn("Sign offer", create, !customer || !!pending)}
                 {last && <Anchor href={link(last)}>Check last offer</Anchor>}
@@ -310,23 +341,35 @@ function App() {
                   <Group justify="space-between">
                     Provider setup {receipt(hash)}
                   </Group>
-                  {provider && <Share value={link(hash)} label="Offer link" />}
+                  {p.version === 1 && <Alert>Archived offer · read only</Alert>}
+                  {provider && p.version === 2 && !p.rows && (
+                    <Share value={link(hash)} label="Offer link" />
+                  )}
                   {address && !buyer && !provider && (
                     <Alert color="orange">
                       This wallet is outside the offer.
                     </Alert>
                   )}
-                  {!p.rows ? (
+                  {p.externalTicket ? (
+                    <Alert color="orange">
+                      Ticket used outside checkout. Funding is disabled.{" "}
+                      {receipt(p.externalTicket)}
+                    </Alert>
+                  ) : !p.rows ? (
                     <>
                       <Text>
-                        Lock 6 XLM. Keep {xlm(6n * p.reserve)} XLM in reserve
-                        until the balances are claimed. Fee limit 0.0004 XLM.
-                        Funding closes one minute before recovery.
+                        Pay one visit at check-in before service. A paid visit
+                        cannot be recovered here, even if service fails. Lock 6
+                        XLM. Keep {xlm(6n * p.reserve)} XLM in reserve until the
+                        balances are claimed. Fee limit 0.0004 XLM. Funding
+                        closes one minute before recovery.
                       </Text>
                       {p.now >= p.cutoff - 60 ? (
                         <Alert color="orange">Funding closed</Alert>
                       ) : (
-                        buyer && btn("Lock 6 XLM", lock, !!pending)
+                        buyer &&
+                        p.version === 2 &&
+                        btn("Lock 6 XLM", lock, !!pending)
                       )}
                     </>
                   ) : (
@@ -336,6 +379,58 @@ function App() {
                   )}
                 </Stack>
               </Paper>
+              {p.version === 2 && provider && p.rows && (
+                <Alert color="grape" title="Collect at check-in">
+                  Meet first. Wait for the paid receipt for this visit on your
+                  own screen before starting. An unpaid request guarantees no
+                  revenue.
+                </Alert>
+              )}
+              {p.version === 2 && (p.now >= p.cutoff - 60 || p.merged) && (
+                <Paper withBorder p="lg">
+                  <Stack>
+                    <Title order={3}>Provider reserves</Title>
+                    {p.reclaimed ? (
+                      <Group>
+                        Unused ticket returned {receipt(p.reclaimed)}
+                      </Group>
+                    ) : (
+                      !p.rows &&
+                      !p.externalTicket &&
+                      provider &&
+                      btn(
+                        "Reclaim unused ticket",
+                        () => cleanup(true),
+                        !!pending,
+                      )
+                    )}
+                    {p.merged ? (
+                      <Group>
+                        Account closed · {xlm(25010000n - p.mergeFee)} XLM after
+                        fees from the original deposit {receipt(p.merged)}
+                      </Group>
+                    ) : p.now >= p.cutoff && p.ledger > p.maxLedger ? (
+                      <>
+                        <Text>
+                          Return the joint account balance to the provider. This
+                          cannot touch the customer's unpaid visits. Fee limit
+                          0.0001 XLM.
+                        </Text>
+                        {btn(
+                          "Return provider reserve",
+                          () => cleanup(false),
+                          !!pending,
+                        )}
+                      </>
+                    ) : (
+                      <Text>
+                        Refresh after expiry to return the joint account
+                        balance.
+                      </Text>
+                    )}
+                  </Stack>
+                </Paper>
+              )}
               {p.rows?.map(({ id, state, hash: h }, i) => (
                 <Paper key={id} withBorder p="lg">
                   <Stack>
@@ -349,16 +444,27 @@ function App() {
                     <Text className="wrap" size="xs">
                       {id}
                     </Text>
-                    {state === "Reserved" &&
+                    {state === "Paid" && p.version === 2 && (
+                      <Text fw={700} c="teal">
+                        Visit {i + 1} paid · 2 XLM received at check-in
+                      </Text>
+                    )}
+                    {p.version === 2 &&
+                      state === "Reserved" &&
                       p.now < p.cutoff &&
                       (provider
-                        ? btn("Request visit " + (i + 1), () => release(id))
+                        ? btn("Request check-in " + (i + 1), () => release(id))
                         : buyer &&
                           id === requested && (
                             <>
-                              <Text>Did you receive this service?</Text>
+                              <Text>
+                                Are you with the provider and ready to start
+                                visit {i + 1}? Paying now releases 2 XLM
+                                immediately. This visit cannot be reclaimed here
+                                even if service fails.
+                              </Text>
                               {btn(
-                                "Approve 2 XLM",
+                                "Pay 2 XLM now",
                                 () => release(id),
                                 !!pending,
                               )}
@@ -366,14 +472,22 @@ function App() {
                                 variant="light"
                                 onClick={() => location.replace(link(hash))}
                               >
-                                Decline request
+                                Leave unpaid
                               </Button>
                             </>
                           ))}
                   </Stack>
                 </Paper>
               ))}
-              {request && <Share value={request} label="Signed visit link" />}
+              {request && (
+                <>
+                  <Alert color="orange">
+                    Wait for payment. Do not start yet. Refresh the ledger after
+                    approval.
+                  </Alert>
+                  <Share value={request} label="Signed visit link" />
+                </>
+              )}
               {raw &&
                 p.rows &&
                 !p.rows.some(
