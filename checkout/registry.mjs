@@ -1,18 +1,15 @@
 // The public list of offers. It is a Stellar account nobody holds a key for,
 // and every offer sends it one stroop.
-import { network } from "../recovery/ledger.mjs";
 import { friendbot } from "../recovery/fixture.mjs";
-import { digest, history, parse, registry, terms } from "./protocol.mjs";
+import {
+  digest,
+  exists,
+  history,
+  parse,
+  registry,
+  terms,
+} from "./protocol.mjs";
 
-export async function exists(address) {
-  try {
-    await network.loadAccount(address);
-    return true;
-  } catch (e) {
-    if (e.response?.status === 404) return false;
-    throw e;
-  }
-}
 // Test network resets delete every account. Anyone can put this one back.
 export async function openRegistry() {
   if (await exists(registry)) return;

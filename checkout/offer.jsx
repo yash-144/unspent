@@ -121,10 +121,10 @@ function headline(p, role) {
           "The end date has passed. This money is yours. You don’t need the business to do anything.",
         ];
   if (p.now >= p.cutoff)
-    return p.spent
+    return stranded(p)
       ? [
           `${back} still belongs to the customer`,
-          "The automatic refund couldn’t be sent, because one of the wallets was closed at the time. The money is safe.",
+          "The automatic refund couldn’t be sent, because one of the wallets was closed. The money is safe, and the customer can take it back alone.",
         ]
       : [
           `${back} is going back`,
@@ -544,7 +544,7 @@ function Deposit({ p, role, act, blocked }) {
   if (stranded(p))
     return (
       <Alert color="orange" title="Your deposit didn’t come back">
-        It could only be sent once, and that didn’t work.{" "}
+        It couldn’t be sent together with the customer’s refund.{" "}
         {p.version >= 4 && "You can still get it if the customer agrees."}
       </Alert>
     );
@@ -609,7 +609,7 @@ function Details({ p }) {
           </Stack>
         </Accordion.Panel>
       </Accordion.Item>
-      {p.version === version && p.rows && !p.merged && !p.spent && (
+      {p.version === version && p.rows && !p.merged && !stranded(p) && (
         <Accordion.Item value="approved">
           <Accordion.Control>The refund already approved</Accordion.Control>
           <Accordion.Panel>

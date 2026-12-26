@@ -119,9 +119,10 @@ export function Story() {
         <li>
           <h3>3. The rest comes back by itself</h3>
           <p>
-            Your refund is approved before you pay, and the business can’t
-            cancel it. It goes to your wallet after the end date. Want to stop
-            sooner? You can, if the business agrees.
+            Your refund is approved before you pay, and it goes to your wallet
+            after the end date. If that ever fails, you can take it back
+            yourself a day later. Want to stop sooner? You can, if the business
+            agrees.
           </p>
         </li>
       </ol>

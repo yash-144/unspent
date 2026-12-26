@@ -155,7 +155,10 @@ async function closedProvider() {
   await until(
     ({ now, ledger }) => now > pass.p.cutoff && ledger > pass.p.maxLedger,
   );
-  await assert.rejects(sendDue(await read(pass.hash)));
+  // Found before anyone sends it, so the page can offer the way out.
+  const found = await read(pass.hash);
+  assert.ok(found.blocked && stranded(found) && !due(found));
+  await assert.rejects(sendDue(found));
   await rejected("forced refund", settlement(pass.p, 0), "op_no_account");
   const p = await read(pass.hash);
   assert.ok(p.spent && stranded(p) && !due(p));

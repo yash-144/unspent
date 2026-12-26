@@ -28,6 +28,7 @@ import {
   clock,
   consumed,
   digest,
+  exists,
   history,
   isRecovery,
   limits,
@@ -307,7 +308,13 @@ export function approveEnding(p, t, address) {
 // The authorized transaction that can run right now, if there is one. It
 // carries its own approval, so whoever sends it signs nothing.
 export function due(p) {
-  if (p.version < 2 || p.merged || p.spent || p.ledger <= p.maxLedger)
+  if (
+    p.version < 2 ||
+    p.merged ||
+    p.spent ||
+    p.blocked ||
+    p.ledger <= p.maxLedger
+  )
     return null;
   // On an older pass only the deposit returns by itself.
   if (older(p)) return p.now >= p.cutoff ? legacy.mergeReserve(p) : null;
@@ -322,7 +329,9 @@ export const stranded = (p) =>
   !!p.rows &&
   !p.merged &&
   p.now >= p.cutoff &&
-  (p.spent || (!older(p) && p.rows.some((r) => r.state === "Recovered")));
+  (p.spent ||
+    p.blocked ||
+    (!older(p) && p.rows.some((r) => r.state === "Recovered")));
 // Returns true when the settlement was already used up by a failed attempt.
 export function verifyJoint(p, account, settledVisits) {
   const expected = new Map([
@@ -418,6 +427,12 @@ async function readPass(p) {
   const account = await network.loadAccount(p.joint);
   result.sequence = account.sequence;
   result.spent = verifyJoint(p, account, bought ? used(result) : undefined);
+  // The refund and the deposit travel together, so a closed wallet on either
+  // side stops both. The customer then claims alone.
+  if (bought && result.now >= p.cutoff)
+    result.blocked = !(
+      await Promise.all([p.provider, p.customer].map(exists))
+    ).every(Boolean);
   return result;
 }
 export async function read(hash) {

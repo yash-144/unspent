@@ -6,7 +6,7 @@
 
 You pay upfront for ten driving lessons, eight physiotherapy sessions or a course of salon visits. After the first one, the business closes. Who gives you the rest back?
 
-Unspent splits one prepaid package into a payment for each visit. At check-in, both people approve one payment. **What the customer never uses comes back by itself.** The refund is approved before the customer pays, so after the end date it needs no signature, no login and no help from the business or from us.
+Unspent splits one prepaid package into a payment for each visit. At check-in, both people approve one payment. **What the customer never uses comes back by itself.** The refund is approved before the customer pays, so after the end date it needs no signature and no login.
 
 **[Try it live](https://unspentstellar.vercel.app)** · no wallet or installation needed · choose **Try the demo**
 
@@ -29,7 +29,7 @@ offer ─┬─ purchase ── visit 1 ── visit 2 ── … ── settlem
 - **Anyone can send it.** After the end date it needs no signature. Any open pass page sends it, and so does [a small script](checkout/keeper.mjs) that holds no keys, no database and no money.
 - **The business has a reason to send it.** Its deposit only comes back in the same transaction, unless both people agree to stop early.
 - **It works from day one.** The transactions are fixed when the offer is made, so the approval is on the ledger before the customer locks any money.
-- **There is still a way out if it fails.** A day after the end date, the customer can also claim alone from a [separate page](docs/recovery.md).
+- **There is a way out if it fails.** The refund and the deposit travel together, so a business that closes its Stellar account stops the automatic refund. It cannot take the money. The customer claims alone a day after the end date, from a [separate page](docs/recovery.md).
 
 It uses only native Stellar operations: claimable balances, pre-authorized transactions and sequence preconditions. There is no custom contract to trust. [How it works, and how it was attacked](docs/checkout.md#the-automatic-refund)
 
@@ -134,6 +134,7 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 | `node checkout/verify.mjs` | Read-only verification of 32 receipts, including a refund nobody signed |
 | `npm run test:practice` | Walks the demo mode as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
 | `npm run test:refund` | Eight live Testnet scenarios, including attacks on the refund. About three minutes. |
+| `node test/closed-browser.mjs` | The business closes its wallet, and the page still leads the customer to their money. Same requirements. |
 | `node test/older-browser.mjs` | Finishes a pass from the previous offer format in the page. Requires Chrome and `npm run checkout`. |
 | `npm run keeper` | Sends every refund that is due, for passes nobody has open |
 | `npm run test:checkout` | Two disposable signers with simulated extension messages. Requires Chrome and the [two local servers](docs/checkout.md) |

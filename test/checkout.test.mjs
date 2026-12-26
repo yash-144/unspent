@@ -207,6 +207,10 @@ test("nothing is sent before its time, and nothing that would fail", () => {
   is(alone, null);
   assert.ok(stranded(alone));
   assert.equal(stranded(pass(1, { now: cutoff })), false);
+  // A closed wallet would make it fail, so the customer claims alone instead.
+  const closed = pass(1, { now: cutoff, blocked: true });
+  is(closed, null);
+  assert.ok(stranded(closed));
 });
 test("the joint account must carry exactly the expected authority", () => {
   const account = (...authorizations) => ({

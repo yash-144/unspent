@@ -11,6 +11,7 @@ import {
   clock,
   consumed,
   digest,
+  exists,
   isRecovery,
   limits,
   native,
@@ -311,7 +312,7 @@ export async function read(r, t) {
   }
   await readJoint(p);
   // Before format 4 a visit used the provider's own next sequence number.
-  if (p.version < 4 && !p.merged)
+  if (p.version < 4 && !p.merged && (await exists(p.provider)))
     p.sequence = (await network.loadAccount(p.provider)).sequence;
   const funding = await consumed(p.ticket);
   if (

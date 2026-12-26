@@ -4,9 +4,9 @@
 //
 //   npm run keeper
 import { pathToFileURL } from "node:url";
-import { due, read } from "./protocol.mjs";
+import { due, exists, read } from "./protocol.mjs";
 import { sendDue } from "./refund.mjs";
-import { exists, offers } from "./registry.mjs";
+import { offers } from "./registry.mjs";
 
 export async function sweep(log = console.log) {
   const known = await offers(),

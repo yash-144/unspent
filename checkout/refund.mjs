@@ -1,7 +1,6 @@
 // Sends the transaction that is due on a pass. No wallet is involved.
 import { network } from "../recovery/ledger.mjs";
-import { check, digest, due, older } from "./protocol.mjs";
-import { exists } from "./registry.mjs";
+import { check, digest, due, exists, older } from "./protocol.mjs";
 
 export async function sendDue(p) {
   const t = due(p);

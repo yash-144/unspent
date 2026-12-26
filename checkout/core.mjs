@@ -94,6 +94,15 @@ export function attach(t, signed, address) {
   t.addDecoratedSignature(signature(signed, address));
   return t;
 }
+export async function exists(address) {
+  try {
+    await network.loadAccount(address);
+    return true;
+  } catch (e) {
+    if (e.response?.status === 404) return false;
+    throw e;
+  }
+}
 export async function clock() {
   const {
     records: [r],
