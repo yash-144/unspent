@@ -102,7 +102,7 @@ export function offer(p, seq) {
       [provider, customer, joint].every((a) =>
         StrKey.isValidEd25519PublicKey(a),
       ),
-    "Choose distinct Testnet accounts.",
+    "The business and the customer need different wallets.",
   );
   check(
     Number.isInteger(service) &&
@@ -287,16 +287,19 @@ export function proposer(p, t) {
       signature(t, p[role]);
       return role;
     } catch {}
-  throw Error("Missing or invalid wallet signature.");
+  throw Error("The signature on this link isn’t right. Ask for a new link.");
 }
 export function approveEnding(p, t, address) {
   check(
     !p.merged &&
       p.rows &&
       digest(t) === digest(endPass(p, refundable(p), next(p))),
-    "This proposal expired, changed or was overtaken by a payment.",
+    "This link is old, or a visit was paid after it was sent. Ask for a new one.",
   );
-  check(p[proposer(p, t)] !== address, "The other side has to agree to this.");
+  check(
+    p[proposer(p, t)] !== address,
+    "The other person has to agree to this.",
+  );
 }
 export function signature(t, address) {
   const k = Keypair.fromPublicKey(address);
@@ -312,7 +315,7 @@ export function approveRequest(p, id, t, seq, now) {
     now < p.cutoff &&
       t.signatures.length === 1 &&
       digest(t) === digest(visit(p, id, seq)),
-    "Request expired, changed or already used.",
+    "This payment link is old or already used.",
   );
   signature(t, p.provider);
 }
@@ -448,7 +451,10 @@ async function readJoint(p) {
   }
 }
 export async function read(hash) {
-  check(/^[0-9a-f]{64}$/.test(hash), "Invalid offer link.");
+  check(
+    /^[0-9a-f]{64}$/.test(hash),
+    "This link isn’t complete. Copy it again.",
+  );
   const r = await network.transactions().transaction(hash).call(),
     t = parse(r.envelope_xdr);
   check(r.successful && digest(t) === hash);

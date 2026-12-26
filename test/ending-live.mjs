@@ -103,7 +103,7 @@ async function refund() {
   // A proposal made before a payment cannot be used after it.
   const early = await propose(pass, pass.customer);
   await checkIn(pass, 1);
-  await assert.rejects(agree(pass, early, pass.provider), /overtaken/);
+  await assert.rejects(agree(pass, early, pass.provider), /old/);
   const p = await read(pass.hash),
     make = () => endPass(p, refundable(p), next(p));
   await rejected("customer ends alone", make(), "tx_bad_auth", pass.customer);

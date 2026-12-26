@@ -43,11 +43,11 @@ export async function createOffer({
   const cost = stroops(deposit() + "0000") + 2n * reserve + 1n + 5000n;
   check(
     reserve === 5000000n,
-    "The network reserve changed. Not supported yet.",
+    "Stellar’s network rules changed, so we can’t make new offers yet.",
   );
   check(
     spendable(account, reserve) >= cost,
-    `This wallet needs ${short(cost)} XLM available to create an offer.`,
+    `You need ${short(cost)} XLM in this wallet to make an offer.`,
   );
   const joint = Keypair.random();
   const t = offer(
@@ -77,12 +77,15 @@ export async function lockFunds(hash, address, quotedReserve) {
       !p.rows &&
       p.customer === address &&
       p.now < p.closes,
-    "Offer already funded or expired.",
+    "This offer was already bought, or it’s too late to buy it.",
   );
-  check(p.reserve === quotedReserve, "The network reserve changed. Refresh.");
+  check(
+    p.reserve === quotedReserve,
+    "The amount you need has changed. Refresh and check it again.",
+  );
   check(
     spendable(account, p.reserve) >= needed(p),
-    `This wallet needs ${short(needed(p))} XLM available to lock this pass.`,
+    `You need ${short(needed(p))} XLM in this wallet to buy this package.`,
   );
   return sign(fund(p, next(account)), address);
 }
@@ -92,24 +95,24 @@ async function openVisit(hash, id) {
     p.version >= 2 &&
       p.now < p.cutoff &&
       p.rows?.some((r) => r.id === id && r.state === "Reserved"),
-    "Visit unavailable.",
+    "This visit was already paid, or the end date has passed.",
   );
   return { p, account: await network.loadAccount(issuer(p)) };
 }
 export async function requestVisit(hash, id, address) {
   const { p, account } = await openVisit(hash, id);
-  check(p.provider === address, "Only the provider can request a visit.");
+  check(p.provider === address, "Only the business can ask for a payment.");
   check(
     spendable(account, p.reserve) >= 2000n,
     p.version < 4
-      ? "Provider needs spendable XLM for the fee."
-      : "The joint account can no longer cover the check-in fee.",
+      ? "The business needs a little XLM in its wallet for the fee."
+      : "The deposit is too low to pay the network fee.",
   );
   return (await sign(visit(p, id, next(account)), address)).toXDR();
 }
 export async function approveVisit(hash, id, xdr, address) {
   const { p, account } = await openVisit(hash, id);
-  check(p.customer === address, "Only the customer can approve a visit.");
+  check(p.customer === address, "Only the customer can pay for a visit.");
   const t = parse(xdr);
   approveRequest(p, id, t, next(account), p.now);
   return sign(t, address);
@@ -117,14 +120,14 @@ export async function approveVisit(hash, id, xdr, address) {
 // Either side proposes an ending. Nothing moves until the other side signs.
 async function openEnding(hash) {
   const p = await read(hash);
-  check(p.rows && !p.merged, "This pass has already ended.");
+  check(p.rows && !p.merged, "This pass is already closed.");
   return p;
 }
 export async function proposeEnding(hash, address) {
   const p = await openEnding(hash);
   check(
     [p.provider, p.customer].includes(address),
-    "Only the two sides of this pass can end it.",
+    "Only the business and the customer can close this pass.",
   );
   const t = endPass(p, refundable(p), next(p));
   return { xdr: (await sign(t, address)).toXDR(), sequence: p.sequence };
@@ -146,7 +149,7 @@ export async function returnTicket(hash, address) {
       !p.reclaimed &&
       !p.externalTicket &&
       p.now >= p.closes,
-    "Ticket unavailable. Refresh and check the receipts.",
+    "There’s nothing to take back yet. Refresh and check again.",
   );
   const account = await network.loadAccount(p.provider);
   return sign(reclaimTicket(p, next(account)), address);
@@ -160,7 +163,7 @@ export async function returnReserve(hash) {
       !p.spent &&
       p.now >= p.cutoff &&
       p.ledger > p.maxLedger,
-    "Refresh after expiry.",
+    "It’s too early. Wait for the end date, then refresh.",
   );
   // A missing destination would consume the authorization.
   await network.loadAccount(p.provider);

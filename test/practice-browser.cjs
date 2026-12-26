@@ -1,4 +1,4 @@
-// Clicks through the public flow with practice wallets, exactly as a visitor
+// Clicks through the public flow in demo mode, exactly as a visitor
 // would. No extension, keys or simulated wallet messages are involved.
 // BASE can point at a hosted copy. SHOTS saves a screenshot of each stage,
 // rendered at WIDTH CSS pixels and SCALE device pixels per CSS pixel.
@@ -51,9 +51,9 @@ const xlm = (n) => String(n * price) + " XLM";
   }
   try {
     await p.goto(base);
-    await title("Protect what you haven’t used.");
+    await title("Buy the package. Pay per visit.");
     await stage("welcome");
-    await click("Try it with practice wallets");
+    await click("Try the demo");
     await title("Create an offer");
     if (process.env.SERVICE) {
       await p.getByRole("combobox", { name: "Service" }).click();
@@ -62,34 +62,32 @@ const xlm = (n) => String(n * price) + " XLM";
     if (days) {
       await p.getByLabel("Visits").fill(String(visits));
       await p.getByLabel("Price per visit").fill(String(price));
-      await p
-        .getByRole("combobox", { name: "Time until recovery opens" })
-        .click();
-      await p.getByText("Choose days", { exact: true }).click();
+      await p.getByRole("combobox", { name: "End date" }).click();
+      await p.getByText("Pick a number of days", { exact: true }).click();
       await p.getByLabel("Days", { exact: true }).fill(String(days));
       await p.getByText(xlm(visits), { exact: true }).waitFor();
     }
     await stage("create");
-    await click("Sign offer");
-    await title("Send the offer");
+    await click("Create offer");
+    await title("Send this to your customer");
     await stage("offer");
     await click("Continue as customer");
-    await title("Review the offer");
+    await title("Check the offer");
     await stage("review");
     await click("Lock " + xlm(visits));
     await title(xlm(visits) + " unspent");
     await stage("funded");
-    // Practice keys and the active side survive a reload.
+    // Demo keys and the active side survive a reload.
     await p.reload();
     await title(xlm(visits) + " unspent");
-    await click("Continue as provider");
-    await click("Request check-in 1");
-    await p.getByLabel("Signed visit link").waitFor();
+    await click("Continue as business");
+    await click("Ask for payment for visit 1");
+    await p.getByLabel("Payment link").waitFor();
     await stage("requested");
     await click("Continue as customer");
     await button("Pay " + xlm(1) + " now").waitFor();
     await stage("approve");
-    await click("Leave unpaid");
+    await click("Not yet");
     await title(xlm(visits) + " unspent");
     await p.goBack();
     await click("Pay " + xlm(1) + " now");
@@ -102,14 +100,18 @@ const xlm = (n) => String(n * price) + " XLM";
       const other = end === "customer" ? "provider" : "customer";
       const side = (name) =>
         p
-          .getByLabel("Practice side")
-          .getByText(name === "provider" ? "Provider" : "Customer")
+          .getByLabel("Demo side")
+          .getByText(name === "provider" ? "Business" : "Customer")
           .click();
       await side(end);
-      await click("Propose refunding " + xlm(visits - 1));
-      await p.getByLabel("Signed ending link").waitFor();
+      await click(
+        end === "customer"
+          ? "Ask for " + xlm(visits - 1) + " back"
+          : "Offer to refund " + xlm(visits - 1),
+      );
+      await p.getByLabel("Link to agree").waitFor();
       await stage("proposed");
-      await click("Continue as " + other);
+      await click("Continue as " + (other === "provider" ? "business" : other));
       await button("Agree and refund " + xlm(visits - 1)).waitFor();
       await stage("agree");
       await click("Keep the pass");
@@ -120,9 +122,9 @@ const xlm = (n) => String(n * price) + " XLM";
       );
       await p.goBack();
       await click("Agree and refund " + xlm(visits - 1));
-      await title("This pass ended early");
+      await title("You both agreed to stop");
       await side("provider");
-      await p.getByText("Account closed", { exact: true }).waitFor();
+      await p.getByText("Deposit returned", { exact: true }).first().waitFor();
       await stage("ended");
       assert.deepEqual(crashes, []);
       console.log("PASSED", offer);
@@ -131,9 +133,9 @@ const xlm = (n) => String(n * price) + " XLM";
     if (days) {
       await p.getByText(/^(\d+ days? \d+ hours?|\d+:\d\d:\d\d)$/).waitFor();
       // The provider can find this offer again from the home page.
-      await p.getByText("Provider", { exact: true }).first().click();
+      await p.getByText("Business", { exact: true }).first().click();
       await p.goto(base);
-      await p.getByText("Your offers in this browser").waitFor();
+      await p.getByText("Your offers").waitFor();
       await stage("offers");
       await p.locator(`a[href="#${offer.split("#")[1]}"]`).click();
       await title(xlm(1) + " earned");
@@ -146,22 +148,25 @@ const xlm = (n) => String(n * price) + " XLM";
       .getByRole("heading", { level: 1, name: "4 XLM to take back" })
       .waitFor({ timeout: 330000 });
     await stage("expired");
-    await p.getByRole("link", { name: "Recover unused visits" }).click();
+    await p.getByRole("link", { name: "Get my money back" }).click();
     await p.getByRole("checkbox").first().waitFor();
     assert.equal(await p.getByRole("checkbox").count(), 2);
     for (const box of await p.getByRole("checkbox").all()) await box.check();
-    await click("Review claim");
-    await button("Sign with practice wallet").waitFor();
+    await click("Take it back");
+    const confirm = p.getByRole("dialog").getByRole("button", {
+      name: "Take it back",
+    });
+    await confirm.waitFor();
     await stage("recover");
-    await click("Sign with practice wallet");
-    await p.getByText("Received 3.9999800 XLM").waitFor();
+    await confirm.click();
+    await p.getByText("You got 3.99998 XLM back").waitFor();
     await stage("received");
     await p.getByRole("link", { name: "Back to your pass" }).click();
-    await title("Every visit is settled");
+    await title("All done");
     assert.equal(p.url(), offer);
-    await p.getByText("Provider", { exact: true }).first().click();
-    await click("Return provider reserve");
-    await p.getByText("Account closed", { exact: true }).waitFor();
+    await p.getByText("Business", { exact: true }).first().click();
+    await click("Take back my deposit");
+    await p.getByText("Deposit returned", { exact: true }).first().waitFor();
     await stage("closed");
     assert.deepEqual(crashes, []);
     console.log("PASSED", offer);

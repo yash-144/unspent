@@ -10,14 +10,17 @@ export async function sign(t, address) {
     t.sign(key);
     return t;
   }
-  check((await connect()) === address, "Select the original wallet in Varial.");
+  check(
+    (await connect()) === address,
+    "Varial is using a different wallet. Switch back to the one you started with.",
+  );
   const res = await signTransaction(t.toXDR(), {
     address,
     networkPassphrase: Networks.TESTNET,
   });
   check(
     !res.error && res.signedTxXdr,
-    "Wallet approval cancelled or unavailable.",
+    "You didn’t approve this in Varial, so nothing was sent.",
   );
   return attach(t, parse(res.signedTxXdr), address);
 }

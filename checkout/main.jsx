@@ -27,7 +27,7 @@ import { check, digest, total } from "./protocol.mjs";
 import * as steps from "./actions.mjs";
 import { pack, unpack } from "./link.mjs";
 import { useOffer } from "./use-offer.mjs";
-import { Start, Welcome } from "./start.jsx";
+import { Start, Story, Welcome } from "./start.jsx";
 import { Offer, punches } from "./offer.jsx";
 
 window.addEventListener("hashchange", () => location.reload());
@@ -40,10 +40,12 @@ const walletSlot = "unspent-wallet";
 function explain(e) {
   const code = e.response?.data?.extras?.result_codes?.transaction;
   if (code)
-    return `Stellar rejected the transaction (${code}). Refresh to see the current state before trying again.`;
+    return `Stellar said no (${code}). The payment didn’t go through. Refresh and try again.`;
   if (e.response?.status === 404)
-    return "Stellar has no record of this offer or account. Check the link. Testnet resets can also remove older offers.";
-  return e.message || "Couldn’t reach Stellar Testnet. Try again shortly.";
+    return "We can’t find this offer or wallet on Stellar. Check that you copied the full link. Old offers are also removed when the test network is cleared.";
+  return (
+    e.message || "We can’t reach Stellar. Check your internet and try again."
+  );
 }
 function App() {
   const [lab, setLab] = useState(practice),
@@ -89,7 +91,7 @@ function App() {
     return refresh();
   }
   useEffect(() => {
-    if (hash) work("Reading the offer from Stellar", refresh);
+    if (hash) work("Opening your pass", refresh);
   }, []);
 
   async function send(t) {
@@ -115,7 +117,7 @@ function App() {
       await refresh();
     });
   const create = (terms) =>
-    work("Creating the offer", async () => {
+    work("Creating your offer", async () => {
       const t = await steps.createOffer({ address, ...terms });
       const h = digest(t);
       // Saved first so an unconfirmed offer can still be found and checked.
@@ -134,24 +136,26 @@ function App() {
       steps.lockFunds(hash, address, p.reserve),
     ),
     approve: (id) =>
-      step("Paying the provider", () =>
+      step("Paying the business", () =>
         steps.approveVisit(hash, id, raw, address),
       )(),
-    close: step("Closing the joint account", () => steps.returnReserve(hash)),
-    ticket: step("Reclaiming the ticket", () =>
+    close: step("Returning your deposit", () => steps.returnReserve(hash)),
+    ticket: step("Releasing your 1 XLM", () =>
       steps.returnTicket(hash, address),
     ),
     request: (id) =>
-      work("Signing the request", async () => {
+      work("Preparing the payment link", async () => {
         const xdr = await steps.requestVisit(hash, id, address);
         setRequest({ id, url: offerLink + "~" + pack(xdr) });
       }),
     propose: () =>
-      work("Signing the proposal", async () => {
+      work("Preparing the link", async () => {
         const { xdr, sequence } = await steps.proposeEnding(hash, address);
         setProposal({ sequence, url: offerLink + "~" + pack(xdr) });
       }),
-    agree: step("Ending the pass", () => steps.agreeEnding(hash, raw, address)),
+    agree: step("Closing the pass", () =>
+      steps.agreeEnding(hash, raw, address),
+    ),
   };
   function switchTo(next, url) {
     updatePractice({ role: next });
@@ -179,15 +183,15 @@ function App() {
         <aside className="practice">
           <Group justify="space-between">
             <Group gap="sm">
-              <Text fw={700}>Practice · you are the</Text>
+              <Text fw={700}>Demo: you’re the</Text>
               <SegmentedControl
-                aria-label="Practice side"
+                aria-label="Demo side"
                 radius="xl"
                 value={lab.role}
                 disabled={!!busy}
                 onChange={(next) => switchTo(next)}
                 data={[
-                  { label: "Provider", value: "provider" },
+                  { label: "Business", value: "provider" },
                   { label: "Customer", value: "customer" },
                 ]}
               />
@@ -233,7 +237,7 @@ function App() {
               busy={busy}
               onConnect={() => work("Connecting", pick)}
               onPractice={() =>
-                work("Funding two practice wallets", async () => {
+                work("Setting up the demo", async () => {
                   await startPractice();
                   setLab(practice());
                 })
@@ -248,14 +252,14 @@ function App() {
               </Group>
             )}
             {pending && !busy && (
-              <Alert color="orange" title="Outcome unconfirmed">
-                This transaction may still settle. Refresh before trying again.{" "}
-                <Receipt hash={pending}>Check it on Stellar</Receipt>
+              <Alert color="orange" title="This may still work">
+                We’re waiting for Stellar. Refresh this page before you try
+                again. <Receipt hash={pending}>See it on Stellar</Receipt>
               </Alert>
             )}
           </Stack>
           {error && (
-            <Alert mt="md" color="red" title="Check before continuing">
+            <Alert mt="md" color="red" title="That didn’t work">
               {error}
             </Alert>
           )}
@@ -272,10 +276,11 @@ function App() {
           )}
         </section>
       </main>
+      {!hash && !address && <Story />}
       <footer>
         <Text size="sm">
-          Hackathon prototype on Stellar Testnet · Never use a personal wallet
-          or real funds.
+          Hackathon prototype. Test money only. Don’t use your own wallet or
+          real money.
         </Text>
         {lab && (
           <Button
@@ -288,7 +293,7 @@ function App() {
               location.href = home;
             }}
           >
-            End practice and discard both keys
+            Leave the demo
           </Button>
         )}
       </footer>

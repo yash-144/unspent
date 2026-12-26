@@ -10,9 +10,9 @@ import {
   digest,
 } from "./protocol.mjs";
 // The ledger proves which keys signed. That separate Varial wallets held them,
-// and that one tab held both practice keys, comes from docs/checkout.md.
+// and that one tab held both demo keys, comes from docs/checkout.md.
 const runs = {
-  "Practice wallets, shown in the film":
+  "Demo mode, shown in the film":
     "aa55bccc24158b429af9787dfeaeba156bcb8ebdcf0b7cb7cb42eace06e25902",
   "Two Varial wallets, recovery with the checkout server stopped":
     "af072c00fdc9adcd536be67af0da4f56f9aaea6260fd0e9b174aef6712667d83",

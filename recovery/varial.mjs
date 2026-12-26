@@ -10,12 +10,12 @@ import { Networks } from "@stellar/stellar-sdk";
 export async function connect() {
   if (!(await isConnected()).isConnected)
     throw Error(
-      "Varial isn’t responding in this browser. Install or enable the extension, then reload. You can also use a practice wallet instead.",
+      "We can’t find Varial in this browser. Install it or turn it on, then reload this page. Or try the demo instead.",
     );
   const result = await requestAccess();
   if (result.error || !result.address)
-    throw Error("Allow this page in Varial.");
+    throw Error("Open Varial and allow this page.");
   if ((await getNetworkDetails()).networkPassphrase !== Networks.TESTNET)
-    throw Error("Switch Varial to Stellar Testnet first.");
+    throw Error("Switch Varial to Test Net, then try again.");
   return result.address;
 }

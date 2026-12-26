@@ -85,7 +85,9 @@ async function latest(server) {
 }
 export async function discover(address, server = network) {
   if (!StrKey.isValidEd25519PublicKey(address))
-    throw Error("Use a valid public Stellar address starting with G.");
+    throw Error(
+      "That address isn’t right. It starts with G and has 56 characters.",
+    );
   const records = await pages(async (cursor) => {
     const q = server
       .claimableBalances()
@@ -135,9 +137,9 @@ export async function prepare(address, selection, server = network) {
         !entry ||
         ["id", "joint", "cutoff", "amount"].some((k) => old[k] !== entry[k])
       )
-        throw Error("The selection changed. Scan again.");
+        throw Error("This payment changed. Refresh and choose again.");
       if (entry.cutoff > ledger.time)
-        throw Error("Recovery has not opened on Stellar yet.");
+        throw Error("It’s too early. Wait for the end date, then refresh.");
       return entry;
     }),
   );
@@ -145,7 +147,9 @@ export async function prepare(address, selection, server = network) {
   const cap = feeCap * BigInt(current.length);
   const gross = current.reduce((sum, r) => sum + stroops(r.amount), 0n);
   if (gross <= cap || spendable(account, ledger.reserve) < cap)
-    throw Error("Check the amount and spendable fee balance.");
+    throw Error(
+      "You need a little more XLM in this wallet for the network fee.",
+    );
   const tx = new TransactionBuilder(account, {
     networkPassphrase: Networks.TESTNET,
     fee: String(feeCap),

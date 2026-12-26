@@ -87,24 +87,22 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
       await b.getByLabel("Wallet address").inputValue(),
       c.publicKey(),
     );
-    await a.getByLabel("Customer Testnet address").fill(c.publicKey());
-    await a
-      .getByRole("combobox", { name: "Time until recovery opens" })
-      .click();
+    await a.getByLabel("Customer’s wallet address").fill(c.publicKey());
+    await a.getByRole("combobox", { name: "End date" }).click();
     await a.getByText("3 minutes · quick test").click();
-    await click(a, "Sign offer");
+    await click(a, "Create offer");
     await a.waitForURL(/#.{64}/);
-    await title(a, "Send the offer");
+    await title(a, "Send this to your customer");
     const offer = await a.getByLabel("Offer link").inputValue();
     console.log(offer);
     await b.goto(offer);
-    await title(b, "Review the offer");
+    await title(b, "Check the offer");
     await click(b, "Lock 6 XLM");
     await title(b, "6 XLM unspent");
     console.log("funded");
     // The provider's open page polls Stellar and notices the funding.
-    await click(a, "Request check-in 1");
-    const req = await a.getByLabel("Signed visit link").inputValue();
+    await click(a, "Ask for payment for visit 1");
+    const req = await a.getByLabel("Payment link").inputValue();
     // The provider does something else before the customer answers.
     const { Asset, Operation } = await import("@stellar/stellar-sdk");
     await send("unrelated provider payment", m, [
@@ -115,11 +113,11 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
       }),
     ]);
     await b.goto(req);
-    await click(b, "Leave unpaid");
+    await click(b, "Not yet");
     // Declining reloads the pass without the request.
     await button(b, "Pay 2 XLM now").waitFor({ state: "detached" });
     await title(b, "6 XLM unspent");
-    await see(b, "Reserved");
+    await see(b, "Not used");
     console.log("declined");
     await b.goto(req);
     await click(b, "Pay 2 XLM now");
@@ -166,7 +164,7 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
     );
     console.log("duplicate funding rejected");
     await b.goto("http://127.0.0.1:4174");
-    await click(b, "Use Varial");
+    await click(b, "Connect Varial");
     await b.getByRole("checkbox").first().waitFor();
     for (
       let i = 0;
@@ -179,18 +177,18 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
     }
     assert.equal(await b.getByRole("checkbox").count(), 2);
     for (const box of await b.getByRole("checkbox").all()) await box.check();
-    await click(b, "Review claim");
-    await click(b, "Review in Varial");
-    await b.getByText(/Received /).waitFor();
-    await b.getByText(/No matching/).waitFor();
+    await click(b, "Take it back");
+    await click(b, "Approve in Varial");
+    await b.getByText(/You got .* back/).waitFor();
+    await b.getByText(/no money to take back/).waitFor();
     // The provider returns after the deadline in a tab that has forgotten them.
     await a.evaluate(() => sessionStorage.clear());
     await a.reload();
-    await title(a, "Every visit is settled");
+    await title(a, "All done");
     await click(a, "Connect Varial");
-    assert.equal(await a.getByText("Recovered", { exact: true }).count(), 2);
-    await click(a, "Return provider reserve");
-    await a.getByText("Account closed", { exact: true }).waitFor();
+    assert.equal(await a.getByText("Returned", { exact: true }).count(), 2);
+    await click(a, "Take back my deposit");
+    await a.getByText("Deposit returned", { exact: true }).first().waitFor();
     const closed = await read(offer.split("#")[1]);
     assert.ok(closed.merged);
     console.log("PASSED", closed.merged);

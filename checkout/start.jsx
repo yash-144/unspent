@@ -20,48 +20,70 @@ import { Share } from "./share.jsx";
 
 // Everyday packages to preview. Each uses the same offer and the same rules.
 const situations = [
-  { label: "Driving", service: 0, visits: 10, price: 400000000n },
-  { label: "Clinic", service: 3, visits: 8, price: 600000000n },
-  { label: "Salon", service: 1, visits: 6, price: 250000000n },
-  { label: "Tutoring", service: 2, visits: 12, price: 300000000n },
+  {
+    label: "Driving",
+    service: 0,
+    visits: 10,
+    price: 400000000n,
+    story:
+      "Lock the price of ten lessons today. Each time you go, you pay for one. If you stop, or the school closes, you wait for the end date and take back the money you didn’t use.",
+  },
+  {
+    label: "Clinic",
+    service: 3,
+    visits: 8,
+    price: 600000000n,
+    story:
+      "Lock the price of eight appointments today. Each time you go, you pay for one. If you stop, or the clinic closes, you wait for the end date and take back the money you didn’t use.",
+  },
+  {
+    label: "Salon",
+    service: 1,
+    visits: 6,
+    price: 250000000n,
+    story:
+      "Lock the price of six treatments today. Each time you go, you pay for one. If you stop, or the salon closes, you wait for the end date and take back the money you didn’t use.",
+  },
+  {
+    label: "Tutoring",
+    service: 2,
+    visits: 12,
+    price: 300000000n,
+    story:
+      "Lock the price of twelve sessions today. Each time you go, you pay for one. If you stop, or the tutor disappears, you wait for the end date and take back the money you didn’t use.",
+  },
 ];
 export function Welcome({ busy, onPractice, onConnect, onPreview }) {
-  const [chosen, setChosen] = useState("Driving");
-  useEffect(
-    () => onPreview(situations.find((s) => s.label === chosen)),
-    [chosen],
-  );
+  const [chosen, setChosen] = useState("Driving"),
+    situation = situations.find((s) => s.label === chosen);
+  useEffect(() => onPreview(situation), [chosen]);
   return (
     <>
-      <h1>Protect what you haven’t used.</h1>
-      <Text size="lg" className="quiet">
-        Pay upfront for a package. Release one payment at each visit. Take back
-        the unused balance yourself after the agreed deadline, even if the
-        business has closed.
+      <h1>
+        Buy the package. <br />
+        Pay per visit.
+      </h1>
+      <Text size="lg" className="quiet" aria-live="polite">
+        {situation.story}
       </Text>
-      <Stack mt="lg" gap="xs">
-        <Text size="sm" fw={700} id="situation">
-          One payment mechanism, any prepaid service
-        </Text>
-        <SegmentedControl
-          aria-labelledby="situation"
-          radius="xl"
-          fullWidth
-          value={chosen}
-          onChange={setChosen}
-          data={situations.map((s) => s.label)}
-        />
-      </Stack>
-      <Stack mt="xl">
+      <SegmentedControl
+        mt="lg"
+        aria-label="Example package"
+        radius="xl"
+        fullWidth
+        value={chosen}
+        onChange={setChosen}
+        data={situations.map((s) => s.label)}
+      />
+      <Stack mt="lg">
         <Button size="lg" color={ink} disabled={!!busy} onClick={onPractice}>
-          Try it with practice wallets
+          Try the demo
         </Button>
         <Text size="sm" className="quiet">
-          Play both sides on Stellar Testnet. Real transactions, test tokens, no
-          extension. The two disposable keys stay in this tab and disappear when
-          you close it.
+          No wallet needed. You play both the business and the customer, with
+          test money. The demo wallets are deleted when you close this tab.
         </Text>
-        <Divider label="or use your own Testnet wallet" />
+        <Divider label="Have a Varial test wallet?" />
         <Button
           size="lg"
           variant="outline"
@@ -70,9 +92,64 @@ export function Welcome({ busy, onPractice, onConnect, onPreview }) {
         >
           Connect Varial
         </Button>
-        <Anchor href="./recovery/">Recover unused visits from a pass</Anchor>
+        <Anchor href="./recovery/">Get money back from a pass</Anchor>
       </Stack>
     </>
+  );
+}
+export function Story() {
+  return (
+    <section className="story" aria-label="How Unspent works">
+      <h2>How it works</h2>
+      <ol className="steps">
+        <li>
+          <h3>1. Lock the full price</h3>
+          <p>
+            Your money is split into one part for each visit. The business can
+            see it, but can’t take it without you.
+          </p>
+        </li>
+        <li>
+          <h3>2. Pay for one visit when you go</h3>
+          <p>
+            The business asks, and you say yes. Only that visit is paid. The
+            rest stays locked.
+          </p>
+        </li>
+        <li>
+          <h3>3. Take back what’s left</h3>
+          <p>
+            After the end date, only you can take the money that’s left. Want to
+            stop sooner? You can, if the business agrees.
+          </p>
+        </li>
+      </ol>
+      <div className="answers">
+        <section>
+          <h3>Why not just pay each time?</h3>
+          <p>
+            If the price is the same, do that. Use Unspent when the package is
+            cheaper, but you don’t want to hand over all the money on day one.
+          </p>
+        </section>
+        <section>
+          <h3>What does the business get?</h3>
+          <p>
+            It can see the money is there before the first visit, and it’s paid
+            before each one starts. It doesn’t get all the cash on day one. If
+            it needs that cash, this isn’t a good fit.
+          </p>
+        </section>
+        <section>
+          <h3>What can’t Unspent do?</h3>
+          <p>
+            It can’t check if a visit was good. It can’t refund a visit you
+            already paid for. This is a hackathon prototype, and it only uses
+            test money.
+          </p>
+        </section>
+      </div>
+    </section>
   );
 }
 // Whole cents only, so the price fits the offer's public memo exactly.
@@ -108,9 +185,9 @@ export function Start({
     [amount, setAmount] = useState("2");
   const invalid =
     customer && !StrKey.isValidEd25519PublicKey(customer)
-      ? "Paste the full public address. It starts with G."
+      ? "Paste the full address. It starts with G and has 56 characters."
       : customer === address
-        ? "The customer needs a different wallet."
+        ? "Use a different wallet for the customer."
         : null;
   const provider = role === "provider",
     duration = until === "days" ? days * 86400 : Number(until),
@@ -137,7 +214,7 @@ export function Start({
           value={role}
           onChange={onRole}
           data={[
-            { label: "I provide the service", value: "provider" },
+            { label: "I’m the business", value: "provider" },
             { label: "I’m the customer", value: "customer" },
           ]}
         />
@@ -145,16 +222,16 @@ export function Start({
       <h1>{provider ? "Create an offer" : "Ask for an offer"}</h1>
       <Text size="lg" className="quiet">
         {provider
-          ? "Your customer funds every visit up front. You collect one at each check-in, before you start."
+          ? "Choose a price and how many visits. Your customer locks the full price. You get paid for one visit each time they come."
           : lab
-            ? "The provider creates the offer first. Switch to the provider side to make one."
-            : "Send your wallet address to the provider. They will reply with an offer link to open here."}
+            ? "The business makes the offer first. Switch to the business to make one."
+            : "Send this address to the business. They’ll send you a link to your offer."}
       </Text>
       {!provider ? (
         <Stack mt="xl">
           {lab ? (
             <Button size="lg" color={ink} onClick={() => onRole("provider")}>
-              Continue as provider
+              Continue as business
             </Button>
           ) : (
             <Share value={address} label="Wallet address" />
@@ -164,17 +241,15 @@ export function Start({
         <Stack mt="xl">
           <Select
             label="Service"
-            description="Visible on Stellar’s public ledger. Clinics should choose Appointments."
+            description="Anyone can see this on Stellar. Clinics should choose Appointments."
             data={services.map((label, i) => ({ label, value: String(i) }))}
             value={service}
             onChange={setService}
             allowDeselect={false}
           />
           <TextInput
-            label="Customer Testnet address"
-            description={
-              lab ? "Filled in with your practice customer." : undefined
-            }
+            label="Customer’s wallet address"
+            description={lab ? "This is the demo customer." : undefined}
             placeholder="G…"
             value={customer}
             error={invalid}
@@ -204,9 +279,9 @@ export function Start({
             />
           </Group>
           <Select
-            label="Time until recovery opens"
+            label="End date"
             data={[
-              { label: "Choose days", value: "days" },
+              { label: "Pick a number of days", value: "days" },
               { label: "10 minutes", value: "600" },
               { label: "4 minutes", value: "240" },
               { label: "3 minutes · quick test", value: "180" },
@@ -220,8 +295,8 @@ export function Start({
               label="Days"
               description={
                 lab
-                  ? "Practice keys disappear with this tab. Pick minutes instead to try recovery."
-                  : "The customer can take back unpaid visits after this."
+                  ? "The demo wallets are deleted when you close this tab. Pick minutes to see the money come back."
+                  : "After this, only the customer can take the money that’s left."
               }
               min={1}
               max={limits.days}
@@ -235,9 +310,9 @@ export function Start({
             <Facts
               rows={[
                 ["Customer locks", short(total({ price, visits })) + " XLM"],
-                ["Offer open for", span(closing(0, duration))],
+                ["Customer must pay within", span(closing(0, duration))],
                 ...(until === "days"
-                  ? [["Recovery opens", day(Date.now() + duration * 1000)]]
+                  ? [["End date", day(Date.now() + duration * 1000)]]
                   : []),
               ]}
             />
@@ -256,11 +331,11 @@ export function Start({
               })
             }
           >
-            Sign offer
+            Create offer
           </Button>
           {offers.length > 0 && (
             <Stack gap="xs">
-              <Text fw={700}>Your offers in this browser</Text>
+              <Text fw={700}>Your offers</Text>
               {offers.map((o) => (
                 <Anchor key={o.hash} href={"#" + o.hash}>
                   {o.visits
@@ -272,21 +347,21 @@ export function Start({
           )}
           <Accordion variant="contained">
             <Accordion.Item value="costs">
-              <Accordion.Control>What you set aside</Accordion.Control>
+              <Accordion.Control>What it costs you</Accordion.Control>
               <Accordion.Panel>
                 <Facts
                   rows={[
-                    ["Joint account deposit", deposit() + " XLM"],
-                    ["Ticket reserve", "1 XLM"],
-                    ["Setup fee, at most", "0.0005 XLM"],
-                    ["Each check-in, from the deposit", "up to 0.0002 XLM"],
+                    ["Deposit you get back", deposit() + " XLM"],
+                    ["Held until the customer pays", "1 XLM"],
+                    ["Fee today, at most", "0.0005 XLM"],
+                    ["Fee per visit, from your deposit", "up to 0.0002 XLM"],
                   ]}
                 />
                 <Text size="sm">
-                  You can take the deposit back once recovery opens, even if
-                  nobody buys, less network fees. With a long deadline it stays
-                  locked until then. The ticket reserve is released when the
-                  customer funds the pass, or when you reclaim an unsold offer.
+                  You get the deposit back after the end date, even if nobody
+                  buys. If you and the customer agree to stop early, you get it
+                  back then. The 1 XLM is freed when the customer pays. If they
+                  never do, you can take it back.
                 </Text>
               </Accordion.Panel>
             </Accordion.Item>

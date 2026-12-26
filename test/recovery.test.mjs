@@ -90,7 +90,7 @@ test("only symmetrical timed XLM entries for this customer qualify", () => {
   assert.equal(classify(edited, a), null);
 });
 test("T-1 rejected, T and T+1 allowed, stale and duplicate records rejected", async () => {
-  await assert.rejects(prepare(a, [item], server(-1000)), /not opened/);
+  await assert.rejects(prepare(a, [item], server(-1000)), /too early/);
   for (const offset of [0, 1000])
     assert.equal((await prepare(a, [item], server(offset))).gross, 30000000n);
   await assert.rejects(prepare(a, [item, item], server()), /distinct/);
@@ -128,7 +128,7 @@ test("fee check includes sponsorship reserves and liabilities", async () => {
   assert.equal(xlm(spendable(acct, 5000000n)), "7.0000000");
   const poor = server();
   poor.loadAccount = async () => ({ ...acct, num_sponsoring: 20 });
-  await assert.rejects(prepare(a, [item], poor), /spendable/);
+  await assert.rejects(prepare(a, [item], poor), /more XLM/);
 });
 
 test("uncertain claim stays locked until receipt or ledger expiry", async () => {

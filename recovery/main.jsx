@@ -30,7 +30,7 @@ import {
   maxClaims,
   prepare,
   submit,
-  xlm,
+  short,
   validateSigned,
   reconcile,
 } from "./ledger.mjs";
@@ -40,12 +40,12 @@ import { connect } from "./varial.mjs";
 import { Header, ink, theme, txLink } from "../src/ui.jsx";
 import "./style.css";
 
-// Checkout on the same origin can hand over its practice customer.
-const shared = location.hash === "#practice" ? practice() : null;
+// Checkout on the same origin can hand over its demo customer.
+const shared = location.hash === "#demo" ? practice() : null;
 
 const fmt = (t) =>
   new Date(t).toISOString().slice(0, 19).replace("T", " ") + " UTC";
-const short = (a) => a.slice(0, 8) + "…" + a.slice(-8);
+const brief = (a) => a.slice(0, 8) + "…" + a.slice(-8);
 function App() {
   const [address, setAddress] = useState(""),
     [snapshot, setSnapshot] = useState(null),
@@ -69,9 +69,9 @@ function App() {
       setReview(null);
       setProblem(
         e?.response?.status === 404
-          ? "An account or balance is unavailable. Scan again."
+          ? "We can’t find this wallet or payment. Refresh and try again."
           : e?.message?.slice(0, 200) ||
-              "Could not complete this request. Check your network and wallet.",
+              "That didn’t go through. Check your internet and your wallet.",
       );
     } finally {
       setBusy("");
@@ -87,7 +87,7 @@ function App() {
   async function sign() {
     const intent = await prepare(address, selected);
     if (intent.gross !== review.gross || intent.cap !== review.cap)
-      throw Error("Quote changed. Review again.");
+      throw Error("The amount changed. Check it again.");
     let xdr;
     if (demo) {
       if (demo.publicKey() !== address) throw Error("Wrong demo account.");
@@ -95,13 +95,15 @@ function App() {
       xdr = intent.unsigned.toXDR();
     } else {
       if ((await connect()) !== address)
-        throw Error("Select the same address in Varial.");
+        throw Error(
+          "Varial is using a different wallet. Switch back to this one.",
+        );
       const response = await signTransaction(intent.unsigned.toXDR(), {
         address,
         networkPassphrase: Networks.TESTNET,
       });
       if (response.error || !response.signedTxXdr)
-        throw Error("Wallet approval cancelled or unavailable.");
+        throw Error("You didn’t approve this in Varial, so nothing was sent.");
       xdr = response.signedTxXdr;
     }
     validateSigned(intent, xdr);
@@ -118,7 +120,7 @@ function App() {
     const key = shared.keys.customer;
     setDemo(key);
     setAddress(key.publicKey());
-    work("Scanning Stellar", () => scan(key.publicKey()));
+    work("Looking for your money", () => scan(key.publicKey()));
   }, []);
   const reset = () => {
     history.replaceState(null, "", location.pathname);
@@ -135,10 +137,10 @@ function App() {
       <Header />
       <main>
         <div className="head">
-          <Title order={1}>Recover unused funds</Title>
+          <Title order={1}>Get your money back</Title>
           <Text size="lg">
-            Find balances on Stellar without the merchant or an Unspent login.
-            You can claim only after the ledger reaches the deadline.
+            See the money you didn’t use, and take it back after the end date.
+            You don’t need the business for this.
           </Text>
         </div>
         <Stack gap="lg">
@@ -146,8 +148,8 @@ function App() {
             <Paper p="lg" withBorder>
               <Stack>
                 <TextInput
-                  label="Public Testnet account"
-                  description="Only public G addresses. Never paste a secret key."
+                  label="Your wallet address"
+                  description="It starts with G. Never paste a secret key."
                   placeholder="G…"
                   value={address}
                   onChange={(e) => {
@@ -155,12 +157,14 @@ function App() {
                     if (!value || value.startsWith("G")) setAddress(value);
                   }}
                 />
-                <Group grow>
+                <Stack gap="sm">
                   <Button
                     disabled={!address || !!busy}
-                    onClick={() => work("Scanning", () => scan(address))}
+                    onClick={() =>
+                      work("Looking for your money", () => scan(address))
+                    }
                   >
-                    Find balances
+                    Find my money
                   </Button>
                   <Button
                     variant="outline"
@@ -174,19 +178,19 @@ function App() {
                       })
                     }
                   >
-                    Use Varial
+                    Connect Varial
                   </Button>
-                </Group>
-                <Divider label="or try a separate test" />
+                </Stack>
+                <Divider label="or try the demo" />
                 <Text size="sm">
-                  Create two sample balances using Friendbot. This disposable
-                  wallet stays in this tab until reset or reload. No merchant
-                  process is involved.
+                  We’ll make a demo wallet with two payments of 2 XLM. You can
+                  take them back after about 20 seconds. The wallet is deleted
+                  when you reload this page.
                 </Text>
                 <Button
                   color={ink}
                   onClick={() =>
-                    work("Funding two test balances", async () => {
+                    work("Making your demo wallet", async () => {
                       const k = await seed();
                       setDemo(k);
                       setAddress(k.publicKey());
@@ -194,7 +198,7 @@ function App() {
                     })
                   }
                 >
-                  Create practice wallet
+                  Create a demo wallet
                 </Button>
               </Stack>
             </Paper>
@@ -203,13 +207,10 @@ function App() {
             <Group justify="space-between">
               <div>
                 <Text fw={700}>
-                  {demo ? "Practice wallet" : "Public account"} ·{" "}
-                  {short(address)}
+                  {demo ? "Demo wallet" : "Wallet"} · {brief(address)}
                 </Text>
                 {snapshot && (
-                  <Text size="sm">
-                    Ledger {snapshot.sequence} · {fmt(snapshot.time)}
-                  </Text>
+                  <Text size="sm">Last checked {fmt(snapshot.time)}</Text>
                 )}
               </div>
               <Button
@@ -224,7 +225,7 @@ function App() {
                       setPending("");
                       if (!confirmed)
                         setProblem(
-                          "No successful claim was found. Review the latest balances before retrying.",
+                          "The money didn’t move. Check the list below, then try again.",
                         );
                     }
                     await scan(address);
@@ -236,14 +237,17 @@ function App() {
             </Group>
           )}
           {receipt && (
-            <Alert color="teal" title={"Received " + xlm(receipt.net) + " XLM"}>
-              Network fee {xlm(receipt.fee)} XLM ·{" "}
+            <Alert
+              color="teal"
+              title={"You got " + short(receipt.net) + " XLM back"}
+            >
+              The network fee was {short(receipt.fee)} XLM ·{" "}
               <Anchor
                 href={txLink(receipt.hash)}
                 target="_blank"
                 rel="noreferrer"
               >
-                Verify receipt
+                See the receipt
               </Anchor>
               {shared?.offer && (
                 <>
@@ -256,19 +260,19 @@ function App() {
             </Alert>
           )}
           {pending && !busy && (
-            <Alert color="orange" title="Outcome unconfirmed">
+            <Alert color="orange" title="This may still work">
               <Anchor
                 href={txLink(pending.hash)}
                 target="_blank"
                 rel="noreferrer"
               >
-                Check the transaction
+                See it on Stellar
               </Anchor>{" "}
-              or choose Refresh to check its status.
+              or refresh to check again.
             </Alert>
           )}
           {problem && (
-            <Alert color="red" title="Check before continuing">
+            <Alert color="red" title="That didn’t work">
               {problem}
             </Alert>
           )}
@@ -277,12 +281,13 @@ function App() {
             <>
               {entries.length === 0 ? (
                 <Paper p="lg" withBorder>
-                  No matching XLM balances at this ledger.
+                  There’s no money to take back for this wallet right now.
                 </Paper>
               ) : (
                 <Text size="sm">
-                  Check each ID against your own records. Anyone can create a
-                  similar balance. Select up to {maxClaims}.
+                  Choose what to take back, up to {maxClaims} at a time. Only
+                  choose payments you know, because anyone can send one that
+                  looks like this.
                 </Text>
               )}
               {ripe.length > 1 && (
@@ -291,7 +296,7 @@ function App() {
                   disabled={!!busy}
                   onClick={() => pick(ripe.map((r) => r.id))}
                 >
-                  Select {ripe.length} available
+                  Choose all {ripe.length}
                 </Button>
               )}
               {entries.map((r) => {
@@ -321,14 +326,14 @@ function App() {
                         variant="light"
                         tt="none"
                       >
-                        {available ? "Available" : "Locked"}
+                        {available ? "Ready" : "Locked"}
                       </Badge>
                     </Group>
                     <Text mt="sm" size="sm">
-                      Recovery from {fmt(r.cutoff)}
+                      End date {fmt(r.cutoff)}
                     </Text>
                     <Text className="wrap" size="xs" c="dimmed">
-                      Other claimant · {r.joint}
+                      Shared account · {r.joint}
                     </Text>
                     <Anchor
                       className="wrap"
@@ -346,7 +351,10 @@ function App() {
                 );
               })}
               {snapshot.skipped > 0 && (
-                <Text>{snapshot.skipped} unsupported entries excluded.</Text>
+                <Text>
+                  {snapshot.skipped} other payments not shown, because they
+                  don’t come from an Unspent pass.
+                </Text>
               )}
               {entries.length > 0 && (
                 <Button
@@ -354,19 +362,19 @@ function App() {
                   color={ink}
                   disabled={!!busy || !picked.length || !!pending}
                   onClick={() =>
-                    work("Checking eligibility", async () =>
+                    work("Checking", async () =>
                       setReview(await prepare(address, selected)),
                     )
                   }
                 >
-                  Review claim
+                  Take it back
                 </Button>
               )}
               <Text size="sm">
-                Refresh after the cutoff. The public network must be reachable.{" "}
+                Still locked? Come back after the end date and refresh.{" "}
                 {demo
-                  ? "Reset clears this temporary wallet."
-                  : "Signing requires the matching Testnet wallet in Varial."}
+                  ? "Starting over deletes this demo wallet."
+                  : "You’ll need the same wallet in Varial."}
               </Text>
             </>
           )}
@@ -377,7 +385,7 @@ function App() {
               leftSection={<IconArrowBackUp size={17} />}
               onClick={reset}
             >
-              Reset and clear account
+              Start over
             </Button>
           )}
         </Stack>
@@ -388,13 +396,13 @@ function App() {
         onClose={() => {
           if (!busy) setReview(null);
         }}
-        title="Confirm Testnet claim"
+        title="Take this money back?"
         closeButtonProps={{ "aria-label": "Close" }}
       >
         {review && (
           <Stack>
             <Text className="wrap" size="sm">
-              Credit to {address}
+              To {address}
             </Text>
             {selected.map((r) => (
               <Text key={r.id} size="xs" className="wrap">
@@ -403,20 +411,20 @@ function App() {
             ))}
             <Divider />
             <Text>
-              Gross amount · {xlm(review.gross)} XLM
+              Total: {short(review.gross)} XLM
               <br />
-              Maximum fee · {xlm(review.cap)} XLM
+              Network fee, at most: {short(review.cap)} XLM
             </Text>
             <Text fw={700}>
-              Receive at least {xlm(review.gross - review.cap)} XLM
+              You get at least {short(review.gross - review.cap)} XLM
             </Text>
             <Button
               size="md"
               color={ink}
               loading={!!busy}
-              onClick={() => work("Signing and submitting", sign)}
+              onClick={() => work("Sending", sign)}
             >
-              {demo ? "Sign with practice wallet" : "Review in Varial"}
+              {demo ? "Take it back" : "Approve in Varial"}
             </Button>
           </Stack>
         )}

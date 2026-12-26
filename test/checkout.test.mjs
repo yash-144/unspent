@@ -313,7 +313,7 @@ test("only the other side can agree, and only to the current terms", () => {
     };
   assert.equal(proposer(q, make()), "provider");
   approveEnding(q, make(), q.customer);
-  assert.throws(() => approveEnding(q, make(), q.provider), /other side/);
+  assert.throws(() => approveEnding(q, make(), q.provider), /other person/);
   // A visit left out, a payee swapped, a payment since, or an ended pass.
   assert.throws(() => approveEnding(q, make(q, ids.slice(1)), q.customer));
   assert.throws(() => approveEnding(q, make(q, []), q.customer));
