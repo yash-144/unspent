@@ -10,3 +10,4 @@ coverage/
 # Earlier design and research work stays local
 /plans/
 /validation/
+dist-recovery/

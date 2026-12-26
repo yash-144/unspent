@@ -9,6 +9,7 @@ import {
 } from "@stellar/stellar-sdk";
 import {
   classify,
+  reconcile,
   pages,
   prepare,
   validateSigned,
@@ -128,4 +129,47 @@ test("fee check includes sponsorship reserves and liabilities", async () => {
   const poor = server();
   poor.loadAccount = async () => ({ ...acct, num_sponsoring: 20 });
   await assert.rejects(prepare(a, [item], poor), /spendable/);
+});
+
+test("uncertain claim stays locked until receipt or ledger expiry", async () => {
+  const intent = {
+    hash: "abc",
+    gross: 10000n,
+    cap: 1000n,
+    unsigned: { timeBounds: { maxTime: Date.parse(cutoff) / 1000 } },
+  };
+  let time = Date.parse(cutoff),
+    result;
+  const server = {
+    ledgers: () => ({
+      order: () => ({
+        limit: () => ({
+          call: async () => ({
+            records: [
+              {
+                closed_at: new Date(time).toISOString(),
+                base_reserve_in_stroops: "5000000",
+              },
+            ],
+          }),
+        }),
+      }),
+    }),
+    transactions: () => ({
+      transaction: (hash) => ({
+        call: async () => {
+          assert.equal(hash, intent.hash);
+          if (!result) throw { response: { status: 404 } };
+          return result;
+        },
+      }),
+    }),
+  };
+  await assert.rejects(reconcile(intent, server), /awaiting/);
+  time += 5000;
+  assert.equal(await reconcile(intent, server), null);
+  result = { hash: "abc", successful: true, fee_charged: "100" };
+  assert.equal((await reconcile(intent, server)).net, 9900n);
+  result.hash = "other";
+  await assert.rejects(reconcile(intent, server), /receipt/);
 });

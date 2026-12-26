@@ -8,12 +8,15 @@
   "scripts": {
     "build": "vite build",
     "demo": "npm run build && node demo/server.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "build:recovery": "vite build --config recovery/vite.config.js",
+    "recovery": "npm run build:recovery && vite preview --config recovery/vite.config.js --host 127.0.0.1 --port 4174 --strictPort"
   },
   "dependencies": {
     "@mantine/core": "9.9.2",
     "@mantine/hooks": "9.9.2",
     "@stellar/stellar-sdk": "16.0.1",
+    "@stellar/varial-sdk": "7.0.0",
     "@tabler/icons-react": "3.62.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

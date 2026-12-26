@@ -176,6 +176,23 @@ export function validateSigned(intent, xdr) {
 export async function submit(intent, xdr, server = network) {
   const signed = validateSigned(intent, xdr);
   const result = await server.submitTransaction(signed);
+  return receiptFor(intent, result);
+}
+export async function reconcile(intent, server = network) {
+  const ledger = await latest(server);
+  let result;
+  try {
+    result = await server.transactions().transaction(intent.hash).call();
+  } catch (error) {
+    if (error.response?.status !== 404) throw error;
+    if (ledger.time <= Number(intent.unsigned.timeBounds.maxTime) * 1000)
+      throw Error("Still awaiting confirmation. Refresh again in a moment.");
+    return null;
+  }
+  if (result.hash === intent.hash && result.successful === false) return null;
+  return receiptFor(intent, result);
+}
+function receiptFor(intent, result) {
   if (
     result.hash !== intent.hash ||
     !result.successful ||
