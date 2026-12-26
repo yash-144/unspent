@@ -10,7 +10,10 @@
     "demo": "npm run build && node demo/server.mjs",
     "test": "node --test test/*.test.mjs",
     "build:recovery": "vite build --config recovery/vite.config.js",
-    "recovery": "npm run build:recovery && vite preview --config recovery/vite.config.js --host 127.0.0.1 --port 4174 --strictPort"
+    "recovery": "npm run build:recovery && vite preview --config recovery/vite.config.js --host 127.0.0.1 --port 4174 --strictPort",
+    "build:checkout": "vite build --config checkout/vite.config.js",
+    "checkout": "npm run build:checkout && vite preview --config checkout/vite.config.js --host 127.0.0.1 --port 4175 --strictPort",
+    "test:checkout": "node test/checkout-browser.cjs"
   },
   "dependencies": {
     "@mantine/core": "9.9.2",
@@ -21,5 +24,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "vite": "7.3.8"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.0"
   }
 }

@@ -1,0 +1,25 @@
+.logo {
+  color: inherit;
+  font-weight: 800;
+  text-decoration: none;
+}
+.ticket {
+  background:
+    radial-gradient(circle at 97% 12%, #eea2a8 0 8%, transparent 8.2%), #351337;
+  color: #fff5df;
+  padding: 30px;
+  border-radius: 20px;
+}
+.ticket h1 {
+  font-size: clamp(32px, 6vw, 52px);
+  letter-spacing: -0.055em;
+  line-height: 1.04;
+  margin: 24px 0 18px;
+  max-width: 440px;
+}
+.ticket p:first-child {
+  color: #f2baab;
+}
+main .mantine-Paper-root {
+  border-radius: 18px;
+}
