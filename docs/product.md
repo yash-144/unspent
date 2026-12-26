@@ -29,9 +29,9 @@ One unit represents an agreed service at a fixed price. These are illustrative u
 
 | Package | One payable unit | What the parties confirm |
 | --- | --- | --- |
-| Driving lessons | A completed lesson | The lesson took place for the agreed duration. |
-| Salon visits | One treatment | The agreed treatment was delivered. Extras require a separate agreement. |
-| Tutoring | One lesson | The tutor delivered the lesson and the paying customer accepts it. |
+| Driving lessons | A completed lesson | Both are ready to start the lesson. |
+| Salon visits | One treatment | Both are ready to start the treatment. Extras require a separate agreement. |
+| Tutoring | One lesson | The tutor and payer agree that the lesson can start. |
 
 The person paying may differ from the person receiving a service. In the proposed product the named payer controls approval and recovery. No health notes, student names, appointment details or dispute evidence belong on the public ledger. Addresses, amounts and transaction relationships are public.
 
@@ -43,8 +43,8 @@ These are requirements for a wallet-backed pilot. The local demo automates the p
 
 1. **Offer.** The provider defines one unit of service, quantity, price, payout account and absolute deadline. The provider acknowledges that unused amounts become reclaimable even if the provider is still open. Keep that agreement available to both parties.
 2. **Purchase.** Show the total commitment, fees, reserve requirement, recovery time and signing accounts. Give the customer an independent recovery tool and instructions before signing. Never request a wallet secret in the app. If either party changes the terms, require a new review.
-3. **Delivery.** After providing the service, the provider signs a short-lived request for one unused unit. The payer reviews and co-signs the identical transaction. Reject a different recipient, extra operations, changed price, expired terms or a consumed balance. Confirm the recipient’s payment on the ledger before increasing the paid count.
-4. **Decline or expiry.** A declined request moves no funds. A pending request cannot extend the cutoff. Before expiry either party can block payment by withholding a signature. If a customer refuses to approve work already delivered, the provider bears that risk. No dispute process is included.
+3. **Delivery.** At check-in before starting, the provider signs a short-lived request for one unused unit. The payer reviews and co-signs the identical transaction. Reject a different recipient, extra operations, changed price, expired terms or a consumed balance. Confirm the recipient’s payment on the ledger before increasing the paid count.
+4. **Decline or expiry.** A declined request moves no funds. A pending request cannot extend the cutoff. Before expiry either party can block payment by withholding a signature. Wait for a confirmed payment before providing service. After payment, a customer bears non-delivery risk for that visit. No dispute process is included.
 5. **Exit.** After expiry, a separate client discovers eligible balances, shows the exact selected entries and fees, and asks the customer to sign. Confirm the resulting credit and recheck the remaining entries. Losing access to the customer key can prevent recovery.
 
 ### Financial invariants
@@ -54,6 +54,8 @@ These are requirements for a wallet-backed pilot. The local demo automates the p
 - A completed payment cannot be refunded through the unused balance path. Do not label absence of an entry as a completed payment without its receipt.
 - [Stellar reserves](https://developers.stellar.org/docs/learn/fundamentals/lumens) can temporarily reduce spendable funds in addition to the package price. Joint account setup and fees also cost XLM. Verify available balance and reserve sponsorship before offering a real checkout.
 - The demo uses test tokens with no cash value. Protecting a quantity of tokens does not guarantee its exchange value.
+
+See [provider evidence and the pilot protocol](merchant-validation.md).
 
 ## Decisions before a pilot
 

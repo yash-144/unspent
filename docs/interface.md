@@ -66,9 +66,9 @@ The [dependency manifest](../package.json) pins React, Mantine Core and Mantine 
 
 ## 4. Future wallet-backed journeys
 
-**Provider** · Review a fixed offer, confirm the payout account and share the terms. After a service, sign one request bound to its balance ID and deadline. Show **Waiting for customer** until both parties authorize. A declined or expired request does not pay the provider.
+**Provider** · Review a fixed offer, confirm the payout account and share the terms. At check-in before starting, sign one request bound to its balance ID and deadline. Show **Waiting for customer** until both parties authorize. A declined or expired request does not pay the provider.
 
-**Customer** · Review the full commitment, fee, reserve, recovery time and independent exit instructions. **Lock 6 XLM** opens wallet approval. For a subsequent request, ask **“Did you receive this service?”** Offer **Approve 2 XLM** and **Decline request**. A rejection leaves funds locked. A transaction timeout requires reconciliation before retry.
+**Customer** · Review the full commitment, fee, reserve, recovery time and independent exit instructions. **Lock 6 XLM** opens wallet approval. For a subsequent request, ask **“Are you with the provider and ready to start?”** Offer **Pay 2 XLM now** and **Leave unpaid**. A rejection leaves funds locked. A transaction timeout requires reconciliation before retry.
 
 **Independent client** · Discover entries with the customer’s own wallet and public network data. Verify terms and show the exact positions, gross amount, fee and net. **Review recovery** precedes a separate confirmation. Show **No matching balances** when history is unknown. Never infer a refund from absence.
 
