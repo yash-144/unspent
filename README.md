@@ -6,6 +6,8 @@ You pay upfront for ten driving lessons, eight physiotherapy sessions or a cours
 
 Unspent lets customers fund services individually inside one prepaid package. The provider sets the price, the number of visits and the deadline. At check-in, both parties approve one payment. The provider waits for confirmation before starting. A paid visit cannot be reclaimed if the service falls through. After the agreed deadline, the customer can reclaim unused amounts without the provider's signature. Before it, both sides can agree to end the package early and refund what is unused.
 
+**[Try it live](https://unspentstellar.vercel.app)** · no wallet or installation needed · choose **Try it with practice wallets**
+
 [Watch the demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Captions](media/unspent.srt) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
 
 The 71-second film walks through practice mode, then repeats the flow with two real Varial wallets. It is an edited, silent sequence of screen captures.
@@ -29,6 +31,8 @@ git clone https://github.com/yash-144/unspent.git
 cd unspent
 npm ci
 ```
+
+The hosted copy at [unspentstellar.vercel.app](https://unspentstellar.vercel.app) runs the same checkout and [recovery page](https://unspentstellar.vercel.app/recovery/) on Stellar Testnet. To run it yourself, start here.
 
 ### 1. Practice checkout, no wallet needed
 
@@ -65,7 +69,7 @@ With two funded Varial 5.55.0 profiles set to Testnet, follow the [two-profile w
 
 ### 4. Host the static build
 
-`npm run build:checkout` writes checkout and recovery to `dist-checkout/`. The files use relative paths and have no server code, so any static host works, including one that serves them from a subpath. [vercel.json](vercel.json) holds the settings for Vercel. Import the repository and deploy without changing anything.
+`npm run build:checkout` writes checkout and recovery to `dist-checkout/`. The files use relative paths and have no server code, so any static host works, including one that serves them from a subpath. [vercel.json](vercel.json) holds the settings for Vercel. Import the repository and deploy without changing anything. The hosted copy is built this way from `main`.
 
 ```sh
 npm run build:checkout
@@ -124,7 +128,7 @@ Anyone prepaying a provider for a series of visits. The same offer covers drivin
 
 ## Boundaries and next steps
 
-This is a local hackathon prototype. Packages are priced in test XLM only. Stellar [resets Testnet](https://developers.stellar.org/docs/networks) a few times a year, so a package with a long deadline can be wiped before it ends. An unsold offer keeps the provider’s 2.505 XLM deposit locked until its deadline. In practice checkout, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
+This is a hackathon prototype on Stellar Testnet. Packages are priced in test XLM only. Stellar [resets Testnet](https://developers.stellar.org/docs/networks) a few times a year, so a package with a long deadline can be wiped before it ends. An unsold offer keeps the provider’s 2.505 XLM deposit locked until its deadline. In practice checkout, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
 
 [Product](docs/product.md) · [Mantine UX specification](docs/interface.md) · [System design and trust boundaries](docs/engineering.md) · [Phased delivery and test gates](docs/delivery.md) · [MIT license](LICENSE)
 
