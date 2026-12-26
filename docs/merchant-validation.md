@@ -35,7 +35,7 @@ For each conversation, keep a private, consented record of the date, anonymous p
 
 ## Pilot on Testnet
 
-**Status on December 27, 2026.** One provider has been emailed. No replies yet, no scheduled trials. A second email bounced and is not counted. No buyers have been contacted.
+**Status on December 27, 2026.** Two providers have been emailed. No replies yet, no scheduled trials. A third email bounced and is not counted. No buyers have been contacted.
 
 | | Definition |
 | --- | --- |
@@ -50,9 +50,9 @@ For each conversation, keep a private, consented record of the date, anonymous p
 
 | Outcome so far | Count |
 | --- | --- |
-| Providers contacted | 1 of 3 planned |
-| Providers who replied | 0 of 1 |
-| Trials scheduled | 0 of 1 |
+| Providers contacted | 2 of 3 planned |
+| Providers who replied | 0 of 2 |
+| Trials scheduled | 0 of 2 |
 | Buyers interviewed | 0 of 5 planned |
 
 The desk research behind the shortlist found public prices for both payment styles at several UK schools, with differences between single and block rates of £1 to £4 an hour. That is what an instructor gives up to be paid early. It gives the first pilot question a number. Would you keep the block price if the block were visibly funded but paid one lesson at a time?
