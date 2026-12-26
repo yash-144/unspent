@@ -4,7 +4,7 @@ The recovery page runs separately from the booking demo. It reads the public Ste
 
 After `npm ci`, run `npm run recovery` and open [127.0.0.1:4174](http://127.0.0.1:4174). For just the static files, run `npm run build:recovery` and serve `dist-recovery/` over HTTP. No environment variables are needed.
 
-`npm run checkout` also serves this page at `/recovery/` on port 4175. After the deadline, **Get my money back** in demo mode opens it with the demo customer key already loaded. Running `npm run recovery` alone needs no checkout server.
+`npm run checkout` also serves this page at `/recovery/` on port 4175. Refunds normally arrive [by themselves](checkout.md#the-automatic-refund). This page is the way out if one did not. The customer can use it one day after the end date, or one minute after it for a quick test. Running `npm run recovery` alone needs no checkout server.
 
 ## Try two claims
 
@@ -19,6 +19,6 @@ A mobile browser test returned 1.99999 test XLM per claim after fees. Inspect th
 
 Enter a public G address and choose **Find my money**. Never enter a secret key. To sign, use Varial on Testnet with that same account and enough spendable XLM for fees. The [two-wallet Testnet run](checkout.md#varial-extension-run) verified cancellation and customer-only recovery in Varial 5.55.0.
 
-The page looks for native XLM with two complementary time conditions and the scanned address as the later claimant. Other applications may use this pattern. The match does not establish the provider or prove a service was delivered. Check balance IDs before choosing up to three entries.
+The page looks for native XLM that the scanned address can claim alone after a date, shared with one other account. Other applications may use this pattern. The match does not establish the provider or prove a service was delivered. Check balance IDs before choosing up to 20 entries.
 
 The page checks the transaction and signature before sending. If confirmation is interrupted, stay in the tab and choose **Refresh**. The page looks up the original hash and blocks another claim while the result is uncertain. This check lives in memory. After leaving the page, check the public transaction history before retrying.
