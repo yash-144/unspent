@@ -1,6 +1,7 @@
 // Clicks through the public flow with practice wallets, exactly as a visitor
 // would. No extension, keys or simulated wallet messages are involved.
-// BASE can point at a hosted copy. SHOTS saves a screenshot of each stage.
+// BASE can point at a hosted copy. SHOTS saves a screenshot of each stage,
+// rendered at WIDTH CSS pixels and SCALE device pixels per CSS pixel.
 const { chromium } = require("playwright-core"),
   assert = require("node:assert/strict");
 const base = process.env.BASE || "http://127.0.0.1:4175/",
@@ -9,7 +10,10 @@ const base = process.env.BASE || "http://127.0.0.1:4175/",
 
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  const p = await browser.newPage({ viewport: { width, height: 850 } });
+  const p = await browser.newPage({
+    viewport: { width, height: 850 },
+    deviceScaleFactor: Number(process.env.SCALE || 1),
+  });
   p.setDefaultTimeout(45000);
   const crashes = [];
   p.on("pageerror", (e) => crashes.push(e.message));

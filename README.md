@@ -4,13 +4,13 @@
 
 Unspent lets customers fund services individually inside one prepaid package. At check-in, both parties approve one payment. The provider waits for confirmation before starting. A paid visit cannot be reclaimed if the service falls through. After the agreed deadline, the customer can reclaim unused amounts without the provider's signature.
 
-[Watch the two-wallet demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Captions](media/unspent.srt) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
+[Watch the demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Captions](media/unspent.srt) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
 
-The film shows the previous checkout design with two real Varial wallets. The current screens look different.
+The 71-second film walks through practice mode, then repeats the flow with two real Varial wallets. It is an edited, silent sequence of screen captures.
 
-![Unspent showing a three-lesson package and the shutdown test](media/cover.png)
+![Unspent checkout, offering practice wallets or a Varial connection](media/cover.png)
 
-**Try two-party checkout.** Run `npm run checkout` after installation and choose **Try it with practice wallets**. No extension is needed ([steps below](#how-to-run)). The [two-profile walkthrough and receipts](docs/checkout.md) cover the provider offer, customer funding, signed visit request and independent recovery. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet. Verify the purchased pass and an expired, never-purchased offer with `node checkout/verify.mjs`.
+**Try two-party checkout.** Run `npm run checkout` after installation and choose **Try it with practice wallets**. No extension is needed ([steps below](#how-to-run)). The [two-profile walkthrough and receipts](docs/checkout.md) cover the provider offer, customer funding, signed visit request and independent recovery. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet. **[Real two-wallet evidence](docs/checkout.md#varial-extension-run)** · Check every recorded receipt with `node checkout/verify.mjs`.
 
 **Try recovery on its own.** Run `npm run recovery` after installation. It runs without checkout or the booking demo. Open [the recovery page](http://127.0.0.1:4174) and create a practice wallet. You can reclaim one balance at a time. [Instructions and receipts](docs/recovery.md)
 
@@ -18,7 +18,7 @@ The film shows the previous checkout design with two real Varial wallets. The cu
 
 ## How to run
 
-Use **Node.js 22.12+** with npm (tested locally with Node 26.13.1). Internet access is required for the public Stellar Testnet Horizon service and Friendbot. The practice checkout and automated guide need no environment variables, API keys, wallet installation or real funds. The separate flow in the film requires two funded Varial Testnet profiles.
+Use **Node.js 22.12+** with npm (tested locally with Node 26.13.1). Internet access is required for the public Stellar Testnet Horizon service and Friendbot. The practice checkout and automated guide need no environment variables, API keys, wallet installation or real funds. The Varial flow requires two funded Testnet profiles.
 
 Clone and install once.
 
@@ -61,7 +61,16 @@ The local guide runs a live automated exercise. It creates disposable identities
 
 With two funded Varial 5.55.0 profiles set to Testnet, follow the [two-profile walkthrough](docs/checkout.md#try-a-visit). Each profile holds its own key.
 
-### 4. Recovery on its own
+### 4. Host the static build
+
+There is no hosted copy yet. `npm run build:checkout` writes checkout and recovery to `dist-checkout/`. The files use relative paths and have no server code, so any static host works, including one that serves them from a subpath.
+
+```sh
+npm run build:checkout
+npx vite preview --outDir dist-checkout --port 4180
+```
+
+### 5. Recovery on its own
 
 ```sh
 npm run recovery
@@ -80,7 +89,7 @@ Closure does not unlock funds. The agreed deadline does. The demo automates subm
 
 ## Verify the recorded run
 
-The captioned video uses screen captures of one Testnet run on 26 December 2026 with waiting time shortened. See the [five film receipts and three unused-offer receipts](docs/checkout.md#varial-extension-run). Run `node checkout/verify.mjs` to check all eight. The table below covers the separate automated shutdown guide. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
+The film combines screen captures of two Testnet runs, one with practice wallets and one with [two Varial wallets](docs/checkout.md#varial-extension-run), with waiting time shortened. Run `node checkout/verify.mjs` to check 18 receipts from both, an earlier Varial run and an offer nobody bought. The table below covers the separate automated shutdown guide. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
 
 | UTC | Operation | Horizon transaction |
 |---|---|---|
@@ -94,7 +103,7 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 | Command | What it checks |
 |---|---|
 | `npm test` | Offline signer, offer, payment, deadline, reserve and recovery tests |
-| `node checkout/verify.mjs` | Read-only verification of the film and unused offer receipts |
+| `node checkout/verify.mjs` | Read-only verification of 18 receipts from the film, the earlier Varial run and an unused offer |
 | `npm run test:practice` | Walks the practice checkout as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
 | `npm run test:ticket` | Live Testnet [attack tests on the one-use ticket](docs/checkout.md#attack-the-ticket-on-testnet) |
 | `npm run test:checkout` | Two disposable signers with simulated extension messages. Requires Chrome and the [two local servers](docs/checkout.md) |

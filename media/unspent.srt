@@ -4,81 +4,81 @@ Three lessons. One taken.
 If the school closes tomorrow, who returns the money for the other two?
 
 2
-00:00:05,000 --> 00:00:09,000
-An offer for three lessons.
-The school creates a pass for one customer and shares its link.
+00:00:05,000 --> 00:00:09,500
+Try it without a wallet.
+One command. You play the school and the learner with disposable keys on Stellar Testnet.
 
 3
-00:00:09,000 --> 00:00:13,500
-Three separate balances.
-Each lesson costs 2 XLM. The customer reviews the deadline and reserves.
+00:00:09,500 --> 00:00:13,000
+The school makes an offer.
+Three lessons, one learner, one deadline.
 
 4
-00:00:13,500 --> 00:00:17,500
+00:00:13,000 --> 00:00:17,500
 Lock 6 XLM.
-The customer signs in Varial. The school cannot collect the whole package.
+The money sits on Stellar as three separate payments. The school can’t collect them alone.
 
 5
-00:00:17,500 --> 00:00:21,250
+00:00:17,500 --> 00:00:21,500
 Meet first.
-At the start of the lesson, the school requests payment for that lesson only.
+At check-in, the school asks to be paid for this lesson only.
 
 6
-00:00:21,250 --> 00:00:24,750
-One signature.
-The school signs a request for 2 XLM. The funds stay locked.
+00:00:21,500 --> 00:00:25,500
+Then both sign.
+The learner approves one lesson. That payment is final.
 
 7
-00:00:24,750 --> 00:00:29,750
-Ready to start?
-Payment is final for this lesson. The other two stay protected.
+00:00:25,500 --> 00:00:29,000
+One paid. Two unspent.
+4 XLM stays out of the school’s reach.
 
 8
-00:00:29,750 --> 00:00:33,250
-Two signatures.
-The customer approves the same payment in a separate wallet.
+00:00:29,000 --> 00:00:33,000
+The school closes.
+No refund desk. No reply. The deadline is already written on Stellar.
 
 9
-00:00:33,250 --> 00:00:37,250
-Start the lesson.
-The school waits for a confirmed payment before teaching.
+00:00:33,000 --> 00:00:37,500
+The deadline passes.
+The learner claims both unused lessons. Nobody else has to approve.
 
 10
-00:00:37,250 --> 00:00:41,250
-The school closes.
-We close every checkout tab. Can the customer still recover 4 XLM?
+00:00:37,500 --> 00:00:41,000
+3.99998 XLM back.
+4 XLM, less a 0.00002 XLM network fee.
 
 11
-00:00:41,250 --> 00:00:46,250
-Find both balances.
-A separate page finds both balances by wallet address. They stay locked until expiry.
+00:00:41,000 --> 00:00:44,500
+Every lesson is settled.
+The school’s own deposit comes back too.
 
 12
-00:00:46,250 --> 00:00:50,250
-Time to claim.
-After expiry the customer selects the two unused balances and reviews the fee.
+00:00:44,500 --> 00:00:48,500
+Now with two separate keys.
+Practice keeps both keys in one tab. So we ran it again with two Varial wallets in isolated browser profiles.
 
 13
-00:00:50,250 --> 00:00:53,750
-One signature.
-Only the customer signs. The school has no role in recovery.
+00:00:48,500 --> 00:00:52,000
+The learner locks 6 XLM.
+The Varial 5.55.0 prompt on Testnet.
 
 14
-00:00:53,750 --> 00:00:58,750
-3.99998 XLM back.
-The wallet receives 4 XLM less a 0.00002 XLM fee. No unused balances remain.
+00:00:52,000 --> 00:00:57,000
+Two wallets. Two signatures.
+The school signs the request. The learner approves the same payment.
 
 15
-00:00:58,750 --> 00:01:03,250
-Reserve released.
-After expiry, the school gets its 2.501 XLM deposit back, less the network fee.
+00:00:57,000 --> 00:01:01,500
+Checkout is off.
+We closed every tab and stopped the server. A separate page still finds both payments.
 
 16
-00:01:03,250 --> 00:01:06,750
-One paid. Two recovered.
-The original pass now shows a receipt for every visit.
+00:01:01,500 --> 00:01:05,500
+Only the learner signs.
+After the deadline, both unused lessons come back.
 
 17
-00:01:06,750 --> 00:01:12,250
-Check the proof.
-Inspect the transaction signatures and deadlines on Stellar Testnet.
+00:01:05,500 --> 00:01:11,500
+One paid. Two recovered.
+Every payment shown has a public Stellar Testnet receipt.
