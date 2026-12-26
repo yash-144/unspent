@@ -1,20 +1,9 @@
-import {
-  requestAccess,
-  getNetworkDetails,
-  signTransaction,
-} from "@stellar/varial-sdk";
+import { signTransaction } from "@stellar/varial-sdk";
 import { Networks } from "@stellar/stellar-sdk";
 import { check, attach, parse } from "./protocol.mjs";
+import { connect } from "../recovery/varial.mjs";
 import { practiceKey } from "../recovery/practice.mjs";
-export async function connect() {
-  const res = await requestAccess();
-  check(!res.error && res.address, "Allow this page in Varial.");
-  check(
-    (await getNetworkDetails()).networkPassphrase === Networks.TESTNET,
-    "Switch Varial to Testnet first.",
-  );
-  return res.address;
-}
+export { connect };
 export async function sign(t, address) {
   const key = practiceKey(address);
   if (key) {

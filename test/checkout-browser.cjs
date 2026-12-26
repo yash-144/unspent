@@ -23,6 +23,7 @@ async function page(browser, key) {
         new URL(frame.url()).origin,
       ),
     );
+    if (m.type === "REQUEST_CONNECTION_STATUS") return { isConnected: true };
     if (m.type === "REQUEST_ACCESS") return { publicKey: key.publicKey() };
     if (m.type === "REQUEST_NETWORK_DETAILS")
       return { networkDetails: { networkPassphrase: Networks.TESTNET } };

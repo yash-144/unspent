@@ -23,11 +23,7 @@ import {
   IconRefresh,
   IconExternalLink,
 } from "@tabler/icons-react";
-import {
-  requestAccess,
-  signTransaction,
-  getNetworkDetails,
-} from "@stellar/varial-sdk";
+import { signTransaction } from "@stellar/varial-sdk";
 import { Networks } from "@stellar/stellar-sdk";
 import {
   discover,
@@ -39,6 +35,7 @@ import {
 } from "./ledger.mjs";
 import { seed } from "./fixture.mjs";
 import { practice } from "./practice.mjs";
+import { connect } from "./varial.mjs";
 import { Header, ink, theme, txLink } from "../src/ui.jsx";
 import "./style.css";
 
@@ -85,14 +82,6 @@ function App() {
     const data = await discover(a);
     setSnapshot(data);
   }
-  async function wallet() {
-    const result = await requestAccess();
-    if (result.error || !result.address)
-      throw Error("Allow access in Varial with a Stellar Testnet account.");
-    if ((await getNetworkDetails()).networkPassphrase !== Networks.TESTNET)
-      throw Error("Switch Varial to Stellar Testnet first.");
-    return result.address;
-  }
   async function sign() {
     const intent = await prepare(address, selected);
     if (intent.gross !== review.gross || intent.cap !== review.cap)
@@ -103,7 +92,7 @@ function App() {
       intent.unsigned.sign(demo);
       xdr = intent.unsigned.toXDR();
     } else {
-      if ((await wallet()) !== address)
+      if ((await connect()) !== address)
         throw Error("Select the same address in Varial.");
       const response = await signTransaction(intent.unsigned.toXDR(), {
         address,
@@ -177,7 +166,7 @@ function App() {
                     disabled={!!busy}
                     onClick={() =>
                       work("Connecting", async () => {
-                        const a = await wallet();
+                        const a = await connect();
                         setAddress(a);
                         await scan(a);
                       })
