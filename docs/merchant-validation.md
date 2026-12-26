@@ -35,24 +35,24 @@ For each conversation, keep a private, consented record of the date, anonymous p
 
 ## Pilot on Testnet
 
-**Status on December 27, 2026.** Two providers have been emailed. No replies yet, no scheduled trials. A third email bounced and is not counted. No buyers have been contacted.
+**Status on December 27, 2026.** Six providers have been emailed one question each, two driving schools and four clinics. The clinics are two physiotherapy practices, a chiropractor and a skin clinic. No replies yet, no scheduled trials. A seventh email bounced and is not counted. No buyers have been contacted. The pilot began with driving schools only and was widened the same day, because the same offer applies to any prepaid course of visits.
 
 | | Definition |
 | --- | --- |
-| Who | Three UK instructors or small schools that publish their own terms, sell multi-lesson blocks and also take payment per lesson. Three reserves. Chosen to include one that refunds unused hours and one that does not. Then five people who bought driving lessons in the past year. |
+| Who | UK driving schools and clinics that publish their own terms, sell prepaid blocks and also take payment per visit. Chosen to include some that refund unused visits and some that do not. Then five people who bought a prepaid package in the past year. |
 | What | A 25-minute call. First ten minutes on their last block sale, payout dates, cancellations and last dispute, before any demo. Then a practice package on Testnet with no money involved. |
-| Rehearsals | The learner declines at check-in. The school disappears after one paid lesson. |
-| Ask at the end | Would you schedule a no-money trial with one real learner? If so, on what date and with which package? |
+| Rehearsals | The customer declines at check-in. The provider disappears after one paid visit. |
+| Ask at the end | Would you schedule a no-money trial with one real customer? If so, on what date and with which package? |
 | Counts as evidence | A dated reply from the business, or a trial with a named package and an agreed date. |
 | Does not count | Interest from friends, compliments, page views, published prices, messages without a reply. |
-| Stop rule | If none of three providers schedules a trial, stop adding features and revisit the offer. |
+| Stop rule | If none of the six providers schedules a trial, stop adding features and revisit the offer. |
 | Records | Private and consented. Only totals with denominators are published here. |
 
 | Outcome so far | Count |
 | --- | --- |
-| Providers contacted | 2 of 3 planned |
-| Providers who replied | 0 of 2 |
-| Trials scheduled | 0 of 2 |
+| Providers contacted | 6 |
+| Providers who replied | 0 of 6 |
+| Trials scheduled | 0 of 6 |
 | Buyers interviewed | 0 of 5 planned |
 
 The desk research behind the shortlist found public prices for both payment styles at several UK schools, with differences between single and block rates of £1 to £4 an hour. That is what an instructor gives up to be paid early. It gives the first pilot question a number. Would you keep the block price if the block were visibly funded but paid one lesson at a time?
