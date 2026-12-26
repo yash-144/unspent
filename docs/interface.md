@@ -2,7 +2,7 @@
 
 **User question** · “I paid for three services and used one. Where are the other two payments, and when can I get them back?”
 
-The local React guide runs a real automated Stellar Testnet scenario. The visitor starts the run and inspects its evidence. The fixture handles both signing roles. This document maps the [runner](../demo/run.mjs) to the guide and specifies behavior for implementation and QA. The wallet-backed flows at the end are future work.
+The local React guide runs a real automated Stellar Testnet scenario. The visitor starts the run and inspects its evidence. The fixture handles both signing roles. This document maps the [runner](../demo/run.mjs) to the guide and specifies behavior for implementation and QA. Section 4 covers the [checkout](checkout.md) and [recovery](recovery.md) journeys.
 
 ## 1. Hierarchy
 
@@ -44,7 +44,7 @@ The [funding process](../demo/merchant.mjs) sets the demo deadline 45 seconds af
 
 ## 3. Mantine v9 implementation map
 
-The [dependency manifest](../package.json) pins React, Mantine Core and Mantine Hooks. The [guide](../src/main.jsx) uses MantineProvider with the grape palette, Avenir Next and system fallbacks. The [stylesheet](../src/style.css) owns the ticket shape, decorative wave, punch positions and grid. Below 821 CSS pixels the columns stack and the illustration shrinks.
+The [dependency manifest](../package.json) pins React, Mantine Core and Mantine Hooks. The [guide](../src/main.jsx) uses MantineProvider with the grape palette, Avenir Next and system fallbacks. The [shared components](../src/ui.jsx) and [stylesheet](../src/ui.css) are used by the guide, checkout and recovery pages. The stylesheet owns the ticket shape, decorative wave, punch positions and grid. Below 821 CSS pixels the columns stack and the illustration shrinks.
 
 | Responsibility | Component choice | Interaction detail |
 | --- | --- | --- |
@@ -64,13 +64,15 @@ The [dependency manifest](../package.json) pins React, Mantine Core and Mantine 
 - Apply a single 160–220 ms opacity or checkmark transition **after** confirmation. No spinning money totals or animations that imply funds moved before a receipt. Honor [useReducedMotion](https://mantine.dev/hooks/use-reduced-motion/) and CSS reduced-motion preferences.
 - Mount a polite status region before the first update. Announce meaningful changes once. Keep timestamps and countdown ticks out of the announcement stream. Let people hide countdown updates while keeping the deadline visible.
 
-## 4. Future wallet-backed journeys
+## 4. Wallet-backed journeys
 
-**Provider** · Review a fixed offer, confirm the payout account and share the terms. At check-in before starting, sign one request bound to its balance ID and deadline. Show **Waiting for customer** until both parties authorize. A declined or expired request does not pay the provider.
+These are built in [checkout](checkout.md) and [recovery](recovery.md), with Varial or disposable practice keys. In practice mode one person holds both keys.
 
-**Customer** · Review the full commitment, fee, reserve, recovery time and independent exit instructions. **Lock 6 XLM** opens wallet approval. For a subsequent request, ask **“Are you with the provider and ready to start?”** Offer **Pay 2 XLM now** and **Leave unpaid**. A rejection leaves funds locked. A transaction timeout requires reconciliation before retry.
+**Provider** · Review a fixed offer, confirm the payout account and share the terms. At check-in before starting, sign one request bound to its balance ID and deadline. Show **Don’t start yet** until the visit reads **Paid**. A declined or expired request does not pay the provider.
 
-**Independent client** · Discover entries with the customer’s own wallet and public network data. Verify terms and show the exact positions, gross amount, fee and net. **Review recovery** precedes a separate confirmation. Show **No matching balances** when history is unknown. Never infer a refund from absence.
+**Customer** · Review the full commitment, fee, reserve, recovery time and independent exit instructions. **Lock 6 XLM** opens wallet approval. For a subsequent request, ask **“Ready to start visit 1?”**, using the visit’s number. Offer **Pay 2 XLM now** and **Leave unpaid**. A rejection leaves funds locked. A transaction timeout requires reconciliation before retry.
+
+**Independent client** · Discover entries with the customer’s own wallet and public network data. Verify terms and show the exact positions, gross amount, fee and net. **Review claim** precedes a separate confirmation. Show **No matching XLM balances at this ledger** when nothing matches. Never infer a refund from absence.
 
 ## 5. Acceptance checks
 

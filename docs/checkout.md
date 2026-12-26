@@ -2,18 +2,25 @@
 
 This local prototype uses two browser profiles, a public offer link and a signed request link. The provider and customer never need to copy a private key into Unspent. Use separate, funded, disposable Testnet accounts. Never use a personal account.
 
+## Practice with one browser tab
+
+To try the flow without an extension, run `npm run checkout`, open [checkout](http://127.0.0.1:4175) and choose **Try it with practice wallets**. Friendbot funds two disposable keys, held in that tab's `sessionStorage`. Switch between **Provider** and **Customer** with the control at the top, or with the **Continue as** buttons. The default window is four minutes. **End practice and discard both keys** clears them.
+
+The transactions are real Testnet operations, but one person holds both keys. It demonstrates the transactions, not independent custody. The two-profile flow below keeps the keys apart. The [README](../README.md#how-to-run) lists each practice step.
+
 ## Try a visit
 
-Run `npm ci` once. In separate terminals start `npm run checkout` and `npm run recovery`. Both profiles need access to the same local machine. Open [checkout](http://127.0.0.1:4175) in each. Choose Testnet in Varial before connecting.
+Run `npm ci` once. In separate terminals start `npm run checkout` and `npm run recovery`. Checkout also serves recovery at `/recovery/`. The second server shows that recovery runs on its own. Both profiles need access to the same local machine. Open [checkout](http://127.0.0.1:4175) in each. Choose Testnet in Varial before connecting.
 
-1. **Customer** — choose **Connect Varial** and send the public wallet address to the provider.
-2. **Provider** — connect, select a service, paste the customer address and review the costs. Choose **Sign offer**. After the page reloads, reconnect and copy the offer link. The default window lasts ten minutes from setup. Use three minutes only for a quick test.
-3. **Customer** — open the link, connect and verify both addresses with the provider. Check the cutoff in UTC. Choose **Lock 6 XLM** and review the wallet request. Funding closes a minute before recovery.
-4. **Provider** — refresh the ledger after funding. At the meeting, before providing service, choose **Request check-in 1**, sign and send the signed visit link. Keep the link private. Make one request at a time.
-5. **Customer** — open the request, reconnect and check the visit. Choose **Leave unpaid** if you are not ready. Declining closes the request locally. The same link can still be reopened. **Pay 2 XLM now** immediately releases this visit. Only unpaid visits remain recoverable. The provider must refresh and verify the paid receipt for this specific visit before starting. If the provider fails to deliver after payment, Unspent cannot reverse it.
-6. **Customer** — close checkout. After expiry, open [recovery](http://127.0.0.1:4174), choose **Use Varial** with the same wallet and compare the IDs. Select the two remaining balances and review the claim. After confirmation, reload the original offer in either profile to see one paid and two recovered visits.
+1. **Customer** — choose **Connect Varial**, then **I’m the customer**. Copy the **Wallet address** and send it to the provider.
+2. **Provider** — connect and keep **I provide the service** selected. Choose a service, paste the address into **Customer Testnet address** and review **What you set aside**. Choose **Sign offer**, then **Copy offer link**. The default window lasts ten minutes from setup. Use three minutes only for a quick test.
+3. **Customer** — open the link, choose **Connect Varial** if asked and verify both addresses under **Addresses and deadline** with the provider. Check the cutoff in UTC there. Choose **Lock 6 XLM** and review the wallet request. Funding closes a minute before recovery.
+4. **Provider** — the open page rereads Stellar every ten seconds and shows when funding confirms. At the meeting, before providing service, choose **Request check-in 1**, sign and send the signed visit link. Keep the link private. Make one request at a time.
+5. **Customer** — open the request and check the visit. Choose **Leave unpaid** if you are not ready. This closes the request locally. The same link can still be reopened. **Pay 2 XLM now** immediately releases this visit. Only unpaid visits remain recoverable. The provider must see this specific visit marked **Paid** and can check its receipt before starting. If the provider fails to deliver after payment, Unspent cannot reverse it.
+6. **Customer** — close checkout. After expiry, open [recovery](http://127.0.0.1:4174), choose **Use Varial** with the same wallet and compare the IDs. Select the two remaining balances, choose **Review claim** and then **Review in Varial**. After confirmation, reload the original offer in either profile to see one paid and two recovered visits.
+7. **Provider** — after the cutoff, open the saved offer link and choose **Return provider reserve**. This submits the exact transaction authorized at setup. No fresh signature is needed. If no purchase occurred, also choose **Reclaim unused ticket** after funding closes. These are separate actions. Neither happens automatically.
 
-7. **Either profile** — after the cutoff, open the saved offer link and choose **Return provider reserve**. This submits the exact transaction authorized at setup. No fresh signature is needed. If no purchase occurred, the provider should reconnect and also choose **Reclaim unused ticket** after funding closes. These are separate actions. Neither happens automatically.
+The tab remembers the connected public address, so a reload does not require connecting again. Each signature rechecks the selected wallet.
 
 ## Where the money goes
 

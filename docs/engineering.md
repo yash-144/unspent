@@ -4,6 +4,17 @@ Unspent tests whether a customer can recover unused prepaid services without ask
 
 **Scope** — Phase 0 is a local, scripted proof with disposable accounts and native Stellar Testnet XLM. Later prototypes are documented in the [standalone recovery](recovery.md) and [two-party checkout](checkout.md) guides. Those guides describe which proposed features have shipped. Do not use real money, production keys or personal wallet credentials in the demo.
 
+## Code layout
+
+| Path | Contents |
+|---|---|
+| [checkout/protocol.mjs](../checkout/protocol.mjs) | Transaction construction and verification |
+| [checkout/actions.mjs](../checkout/actions.mjs) | Rereads the ledger, rechecks eligibility and signs each step |
+| [checkout/use-offer.mjs](../checkout/use-offer.mjs) | Offer polling and countdown |
+| [start.jsx](../checkout/start.jsx), [offer.jsx](../checkout/offer.jsx), [share.jsx](../checkout/share.jsx) | Checkout screens |
+| [src/ui.jsx](../src/ui.jsx), [src/ui.css](../src/ui.css) | Header, pass and theme shared by the guide, checkout and recovery |
+| [recovery/practice.mjs](../recovery/practice.mjs) | Disposable practice keys held in the tab |
+
 ## Phase 0 · Local proof
 
 Use Node.js 22.12 or later. From the repository root, install the locked dependencies and start the local guide.

@@ -6,17 +6,19 @@ Unspent lets customers fund services individually inside one prepaid package. At
 
 [Watch the two-wallet demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Captions](media/unspent.srt) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
 
+The film shows the previous checkout design with two real Varial wallets. The current screens look different.
+
 ![Unspent showing a three-lesson package and the shutdown test](media/cover.png)
 
-**Try two-party checkout.** Run `npm run checkout` after installation. The [two-profile walkthrough and receipts](docs/checkout.md) cover the provider offer, customer funding, signed visit request and independent recovery. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet. Verify the purchased pass and an expired, never-purchased offer with `node checkout/verify.mjs`.
+**Try two-party checkout.** Run `npm run checkout` after installation and choose **Try it with practice wallets**. No extension is needed ([steps below](#how-to-run)). The [two-profile walkthrough and receipts](docs/checkout.md) cover the provider offer, customer funding, signed visit request and independent recovery. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet. Verify the purchased pass and an expired, never-purchased offer with `node checkout/verify.mjs`.
 
-**Try recovery on its own.** Run `npm run recovery` after installation. Open [the recovery page](http://127.0.0.1:4174) and create a practice wallet. You can reclaim one balance at a time with the booking demo stopped. [Instructions and receipts](docs/recovery.md)
+**Try recovery on its own.** Run `npm run recovery` after installation. It runs without checkout or the booking demo. Open [the recovery page](http://127.0.0.1:4174) and create a practice wallet. You can reclaim one balance at a time. [Instructions and receipts](docs/recovery.md)
 
 **Why offer this to instructors?** The instructor can see that the block is funded and confirm payment before teaching. The learner retains a way to recover unpaid visits after expiry. [Four provider comparisons and a pilot plan](docs/merchant-validation.md) explain the tradeoffs. No commercial adoption is claimed.
 
 ## How to run
 
-Use **Node.js 22.12+** with npm (tested locally with Node 26.13.1). Internet access is required for the public Stellar Testnet Horizon service and Friendbot. The automated guide needs no environment variables, API keys, wallet installation or real funds. The separate flow in the film requires two funded Varial Testnet profiles.
+Use **Node.js 22.12+** with npm (tested locally with Node 26.13.1). Internet access is required for the public Stellar Testnet Horizon service and Friendbot. The practice checkout and automated guide need no environment variables, API keys, wallet installation or real funds. The separate flow in the film requires two funded Varial Testnet profiles.
 
 Clone and install once.
 
@@ -26,7 +28,26 @@ cd unspent
 npm ci
 ```
 
-Start the automated shutdown guide with one command.
+### 1. Practice checkout, no wallet needed
+
+```sh
+npm run checkout
+```
+
+Open [127.0.0.1:4175](http://127.0.0.1:4175). This one command also serves the recovery page at `/recovery/`.
+
+1. Choose **Try it with practice wallets**. Friendbot funds two disposable accounts, a provider and a customer.
+2. As the provider, choose **Sign offer**. The customer address is filled in and recovery opens in four minutes by default.
+3. Choose **Continue as customer**, then **Lock 6 XLM**.
+4. Choose **Continue as provider**, **Request check-in 1**, **Continue as customer** and **Pay 2 XLM now**.
+5. Stay on the customer side until the countdown ends and the page reads **4 XLM to take back**. Choose **Recover unused visits**, tick both balances, then choose **Review claim** and **Sign with practice wallet**.
+6. Choose **Back to your pass**, switch the practice side to **Provider** and choose **Return provider reserve**.
+
+The transactions are real Stellar Testnet transactions. The two keys are held in that tab's `sessionStorage`, so one person controls both sides. This demonstrates the transactions, not independent custody. The [Varial run](docs/checkout.md#varial-extension-run) used separately held keys.
+
+### 2. Scripted shutdown guide
+
+Start it with one command.
 
 ```sh
 npm run demo
@@ -35,6 +56,18 @@ npm run demo
 Open [127.0.0.1:4173](http://127.0.0.1:4173), select an example and choose **Run the shutdown test**. Allow about one to two minutes. The example changes the service label only. Keep the local runner open. Click **View proof** to inspect receipts. Stop with Ctrl+C after recovery.
 
 The local guide runs a live automated exercise. It creates disposable identities, simulates the signatures of the parties, and submits real transactions to Stellar Testnet. Test XLM has no monetary value. One run is shared across local tabs. Never enter personal credentials.
+
+### 3. Two Varial wallets
+
+With two funded Varial 5.55.0 profiles set to Testnet, follow the [two-profile walkthrough](docs/checkout.md#try-a-visit). Each profile holds its own key.
+
+### 4. Recovery on its own
+
+```sh
+npm run recovery
+```
+
+Open [127.0.0.1:4174](http://127.0.0.1:4174). This serves only the recovery page, so it works with checkout and the guide stopped. [Instructions](docs/recovery.md)
 
 ## The automated shutdown test
 
@@ -62,6 +95,8 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 |---|---|
 | `npm test` | Offline signer, offer, payment, deadline, reserve and recovery tests |
 | `node checkout/verify.mjs` | Read-only verification of the film and unused offer receipts |
+| `npm run test:practice` | Walks the practice checkout as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
+| `npm run test:ticket` | Live Testnet [attack tests on the one-use ticket](docs/checkout.md#attack-the-ticket-on-testnet) |
 | `npm run test:checkout` | Two disposable signers with simulated extension messages. Requires Chrome and the [two local servers](docs/checkout.md) |
 | `npm run build` | Build the React guide |
 | `node demo/verify.mjs` | Read-only replay check of signer thresholds, predicates, balance IDs, ledger times, recipient and net recovery against [public run data](docs/run.ndjson) |
@@ -75,7 +110,7 @@ Anyone prepaying a provider for a series of services, including driving lessons,
 
 ## Boundaries and next steps
 
-This is a local hackathon prototype. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
+This is a local hackathon prototype. In practice checkout, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
 
 [Product](docs/product.md) · [Mantine UX specification](docs/interface.md) · [System design and trust boundaries](docs/engineering.md) · [Phased delivery and test gates](docs/delivery.md) · [MIT license](LICENSE)
 

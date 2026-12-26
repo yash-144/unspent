@@ -4,6 +4,8 @@ The recovery page runs separately from the booking demo. It reads the public Ste
 
 After `npm ci`, run `npm run recovery` and open [127.0.0.1:4174](http://127.0.0.1:4174). For just the static files, run `npm run build:recovery` and serve `dist-recovery/` over HTTP. No environment variables are needed.
 
+`npm run checkout` also serves this page at `/recovery/` on port 4175. After the deadline, **Recover unused visits** in practice checkout opens it with the practice customer key already loaded. Running `npm run recovery` alone needs no checkout server.
+
 ## Try two claims
 
 1. Choose **Create practice wallet**. Friendbot funds a disposable account. The page creates two balances worth 2 test XLM each. This exercise starts at recovery and skips the visit and checkout.
