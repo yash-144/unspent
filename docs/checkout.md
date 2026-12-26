@@ -63,9 +63,23 @@ This test found a defect on December 27, 2026. A ticket claimed through a [fee-b
 
 ## Varial extension run
 
-The new film uses real Testnet screens from two isolated Varial 5.55.0 browser profiles. Captures are edited and the waiting period is shortened. All checkout tabs were closed before opening recovery. Run `node checkout/verify.mjs` to verify the signatures and transactions independently of the film. Both profiles ran on the same machine.
+On December 26, 2026 UTC the current checkout ran with two Varial 5.55.0 wallets, each in its own browser profile with its own key. A person created both wallets. A script then drove the pages and approved the Testnet prompts. Both profiles ran on one machine.
 
-[Provider setup](https://horizon-testnet.stellar.org/transactions/28ffd1bf1b52f5521c8df4a3ff10ae9397f7df8c2caf546073fe524e6b4fa32d) · [Customer funding](https://horizon-testnet.stellar.org/transactions/5f1d55346350eb45c41aaebf49a847eecfa57ab8d25f96c928fbf77a54317a00) · [Joint check-in](https://horizon-testnet.stellar.org/transactions/c48d6c06ed1e7b2103cf9ecb9b0c5f75d70990b51046c694a5aa61881a136687) · [Customer recovery](https://horizon-testnet.stellar.org/transactions/0a77c9b5c1b21fe0b67b75a96730b60ffdbee8103cde888ea450310c93e659d8) · [Reserve return](https://horizon-testnet.stellar.org/transactions/431dee587e2784086c15651b3ea2884be85af1635b47c71abfbcc015e22ddaa0)
+1. The provider signed the offer and the customer locked 6 XLM.
+2. The customer opened the check-in request and pressed cancel in Varial. The visit stayed unpaid. They approved it on the second attempt.
+3. Every checkout tab was closed and the checkout server was stopped. A request to it failed before and after recovery.
+4. The customer opened the standalone recovery page on another port, waited for the deadline and claimed both remaining visits alone. 3.99998 XLM came back.
+5. The provider reopened the offer in a new tab and returned 2.50099 XLM of the deposit.
+
+[Provider setup](https://horizon-testnet.stellar.org/transactions/af072c00fdc9adcd536be67af0da4f56f9aaea6260fd0e9b174aef6712667d83) · [Customer funding](https://horizon-testnet.stellar.org/transactions/3e90b1d1cd6ada1daab895da98383490e75da0eb04a1fa1c8301a7f3f8ecba42) · [Joint check-in](https://horizon-testnet.stellar.org/transactions/67ba02f2744632c80d8c90b35bca712709aced760baffdd6fc9e2174e8605293) · [Customer recovery](https://horizon-testnet.stellar.org/transactions/bbbda73c7be1af229e2a3762ef22a174f704c88dfcedfe01e11269ce067901a2) · [Reserve return](https://horizon-testnet.stellar.org/transactions/2aa868c068b70be0072e0cf326e9aedb4b99b0b532c5c1ad3246f057907ea069)
+
+Step 5 exposed a defect. After the deadline, a provider who had closed their tab was not offered a wallet connection, so the return button never appeared. The page now offers it while either side has something left to collect, and the browser test returns the same way. The provider's receipt above was made with the fix.
+
+The film also shows a [practice run](#practice-with-one-browser-tab), where one tab held both keys.
+
+[Provider setup](https://horizon-testnet.stellar.org/transactions/aa55bccc24158b429af9787dfeaeba156bcb8ebdcf0b7cb7cb42eace06e25902) · [Customer funding](https://horizon-testnet.stellar.org/transactions/be8dbaf899087f7fe69acfdddb4400f39a469b2b0f5e2f69b5059249cc326b6d) · [Joint check-in](https://horizon-testnet.stellar.org/transactions/629d948fba140d90df6daa6a52c969d069fc794ab0ea25211ec56e67d249ad52) · [Customer recovery](https://horizon-testnet.stellar.org/transactions/f570242862394cafe999dedd0617ae72920da04c700adaa56f1eb265ae364a8d) · [Reserve return](https://horizon-testnet.stellar.org/transactions/d2e89a0fc9a1b4d3abf6bb458279e7ea7e87142f791c4ffd8c7ab1171b393735)
+
+An [earlier Varial run](https://horizon-testnet.stellar.org/transactions/28ffd1bf1b52f5521c8df4a3ff10ae9397f7df8c2caf546073fe524e6b4fa32d) used the previous design. `node checkout/verify.mjs` checks the signatures and results of all of these. The ledger shows which keys signed, not which software held them.
 
 A separate, never-purchased offer shows [setup](https://horizon-testnet.stellar.org/transactions/d030c8c369c60a13cc28148a70735415be54d133541d496cc8e2fd4b8f8732da), [provider ticket reclaim](https://horizon-testnet.stellar.org/transactions/9b84061528b9d53ed22f42e53e3de1890598c3862ab21470a653a2afd069b14b) and [closure](https://horizon-testnet.stellar.org/transactions/0cacbf2699607995b258531a46a60bdd5f7f0ac361f7ae3d3e800c91101476e5). The provider spent 0.00007 test XLM in fees across those operations. No customer signature was needed.
 
@@ -97,4 +111,4 @@ Two isolated Chrome for Testing profiles used Varial 5.55.0 with newly created w
 5. The customer cancelled the first Varial confirmation at eligibility. Refresh showed both balances available. A second review and signature produced the [customer-only recovery](https://horizon-testnet.stellar.org/transactions/f8c7b16465dc0530f822cb3f5d88d81900ccd0fb1f43225047753c1be531ff8e) at 18:31:55 UTC. The customer received 3.99998 test XLM after a 0.00002 XLM fee.
 6. Refresh found no remaining claims. Reopening the original offer in the provider profile showed one paid visit and two recovered visits.
 
-The current verifier checks version 2 receipts. The verifier checks the signers, transaction structure, balance IDs, cutoff and recovery fee. Ledger data proves the signatures and results. The browser observations above document which wallet software was used. Both profiles ran on one machine.
+The current verifier checks version 2 receipts. It checks the signers, transaction structure, balance IDs, cutoff and recovery fee. Ledger data proves the signatures and results. The browser observations above document which wallet software was used. Both profiles ran on one machine.
