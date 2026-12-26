@@ -1,0 +1,35 @@
+# Real transactions on Stellar Testnet, started by hand. Kept apart from the
+# offline checks, because the public faucet and test network can be down.
+name: Testnet
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  refund:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run test:refund
+      - run: node checkout/verify.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run build:checkout
+      - run: |
+          npx vite preview --config checkout/vite.config.js --host 127.0.0.1 --port 4175 --strictPort &
+          npx --yes wait-on@8 http://127.0.0.1:4175/
+          npm run test:practice
