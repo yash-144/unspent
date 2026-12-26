@@ -1,12 +1,14 @@
 # Release plan and engineering gates
 
-Start with the [product contract](product.md), [interaction spec](interface.md) and [engineering design](engineering.md). Only the local Testnet proof is implemented. Each proposed commit below represents an independently testable behavior. Combine dependent changes when splitting would leave a broken revision. Keep tests with the behavior they protect.
+Start with the [product contract](product.md), [interaction spec](interface.md) and [engineering design](engineering.md). The shutdown demo and standalone recovery exercise run on Testnet. Each proposed commit below represents an independently testable behavior. Combine dependent changes when splitting would leave a broken revision. Keep tests with the behavior they protect.
 
 ## Phase 0 · Submission baseline
 
 Ship one automated package on Testnet. A local guide runs disposable signing roles. Select driving, salon or tutoring to change the example. Verify the one-sided attempt, joint payment, merchant exit, fresh discovery and recovery receipts. No personal wallet is involved. A captioned video and read-only receipt verifier are fallback evidence if the faucet is unavailable.
 
 ## Phase 1 · Customer-controlled recovery
+
+**In progress.** The [standalone browser build](recovery.md) passed a two-claim mobile practice run. The clean-device test with a separately controlled wallet and a partially used package remains open.
 
 1. Extract a typed, paginated Horizon reader and classify claim predicates. Unit-test both sides of T, unknown trees, duplicates, unrelated assets and malformed pages.
 2. Ship a standalone recovery bundle with separate build and version. Show public IDs, exact gross value, network, signing role and estimated fee. Require manual selection before building an envelope.
