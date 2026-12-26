@@ -56,11 +56,15 @@ async function page(browser, key) {
   await p.goto(base);
   return p;
 }
-const click = (p, name) => p.getByRole("button", { name, exact: true }).click(),
+const button = (p, name) => p.getByRole("button", { name, exact: true }),
+  click = (p, name) => button(p, name).click(),
   see = (p, t) => p.getByText(t, { exact: true }).first().waitFor(),
+  title = (p, name) =>
+    p.getByRole("heading", { level: 1, name, exact: true }).waitFor(),
+  // The tab remembers the public address, so each page connects only once.
   connect = async (p) => {
     await click(p, "Connect Varial");
-    await p.getByLabel("Wallet address").waitFor();
+    await title(p, "Offer three visits");
   };
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true }),
@@ -77,46 +81,46 @@ const click = (p, name) => p.getByRole("button", { name, exact: true }).click(),
     b = await page(browser, c);
     await connect(a);
     await connect(b);
+    await b.getByText("I’m the customer", { exact: true }).click();
+    assert.equal(
+      await b.getByLabel("Wallet address").inputValue(),
+      c.publicKey(),
+    );
     await a.getByLabel("Customer Testnet address").fill(c.publicKey());
-    await a.getByRole("combobox", { name: "Time from creation" }).click();
+    await a
+      .getByRole("combobox", { name: "Time until recovery opens" })
+      .click();
     await a.getByText("3 minutes · quick test").click();
     await click(a, "Sign offer");
     await a.waitForURL(/#.{64}/);
-    await wait(800);
-    await a.waitForLoadState("networkidle");
-    await connect(a);
+    await title(a, "Send the offer");
     const offer = await a.getByLabel("Offer link").inputValue();
     console.log(offer);
     await b.goto(offer);
-    await wait(800);
-    await b.waitForLoadState("networkidle");
-    await connect(b);
+    await title(b, "Review the offer");
     await click(b, "Lock 6 XLM");
-    await see(b, "Visit 1 · 2 XLM");
+    await title(b, "6 XLM unspent");
     console.log("funded");
-    await a.reload();
-    await connect(a);
+    // The provider's open page polls Stellar and notices the funding.
     await click(a, "Request check-in 1");
     const req = await a.getByLabel("Signed visit link").inputValue();
     await b.goto(req);
-    await wait(800);
-    await b.waitForLoadState("networkidle");
-    await connect(b);
     await click(b, "Leave unpaid");
-    await wait(800);
-    await b.waitForLoadState("networkidle");
+    // Declining reloads the pass without the request.
+    await button(b, "Pay 2 XLM now").waitFor({ state: "detached" });
+    await title(b, "6 XLM unspent");
     await see(b, "Reserved");
     console.log("declined");
     await b.goto(req);
-    await wait(800);
-    await b.waitForLoadState("networkidle");
-    await connect(b);
     await click(b, "Pay 2 XLM now");
+    await title(b, "4 XLM unspent");
+    await see(b, "Visit 1 paid");
     await see(b, "Paid");
     console.log("paid");
     await b.reload();
-    await see(b, "Request unavailable or already settled.");
-    await a.reload();
+    await title(b, "4 XLM unspent");
+    await see(b, "Visit 1 paid");
+    await title(a, "2 XLM earned");
     await see(a, "Paid");
     const {
       read,
@@ -170,10 +174,10 @@ const click = (p, name) => p.getByRole("button", { name, exact: true }).click(),
     await b.getByText(/Received /).waitFor();
     await b.getByText(/No matching/).waitFor();
     await a.reload();
-    await see(a, "Recovered");
+    await title(a, "Every visit is settled");
     assert.equal(await a.getByText("Recovered", { exact: true }).count(), 2);
     await click(a, "Return provider reserve");
-    await a.getByText(/Account closed/).waitFor();
+    await a.getByText("Account closed", { exact: true }).waitFor();
     const closed = await read(offer.split("#")[1]);
     assert.ok(closed.merged);
     console.log("PASSED", closed.merged);
@@ -182,4 +186,7 @@ const click = (p, name) => p.getByRole("button", { name, exact: true }).click(),
       if (p) console.log((await p.locator("body").innerText()).slice(-850));
     await browser.close();
   }
-})();
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
