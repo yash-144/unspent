@@ -9,24 +9,30 @@ Run `npm ci` once. In separate terminals start `npm run checkout` and `npm run r
 1. **Customer** — choose **Connect Varial** and send the public wallet address to the provider.
 2. **Provider** — connect, select a service, paste the customer address and review the costs. Choose **Sign offer**. After the page reloads, reconnect and copy the offer link. The default window lasts ten minutes from setup. Use three minutes only for a quick test.
 3. **Customer** — open the link, connect and verify both addresses with the provider. Check the cutoff in UTC. Choose **Lock 6 XLM** and review the wallet request. Funding closes a minute before recovery.
-4. **Provider** — refresh the ledger after funding. After delivering a visit choose **Request visit 1**, sign and send the signed visit link. Keep the link private. Make one request at a time.
-5. **Customer** — open the request, reconnect and check the visit. Declining closes the request locally. The same link can still be reopened. Approving signs the specific claim and payment. Check the receipt on both sides after refresh.
+4. **Provider** — refresh the ledger after funding. At the meeting, before providing service, choose **Request check-in 1**, sign and send the signed visit link. Keep the link private. Make one request at a time.
+5. **Customer** — open the request, reconnect and check the visit. Choose **Leave unpaid** if you are not ready. Declining closes the request locally. The same link can still be reopened. **Pay 2 XLM now** immediately releases this visit. Only unpaid visits remain recoverable. The provider must refresh and verify the paid receipt for this specific visit before starting. If the provider fails to deliver after payment, Unspent cannot reverse it.
 6. **Customer** — close checkout. After expiry, open [recovery](http://127.0.0.1:4174), choose **Use Varial** with the same wallet and compare the IDs. Select the two remaining balances and review the claim. After confirmation, reload the original offer in either profile to see one paid and two recovered visits.
+
+7. **Either profile** — after the cutoff, open the saved offer link and choose **Return provider reserve**. This submits the exact transaction authorized at setup. No fresh signature is needed. If no purchase occurred, the provider should reconnect and also choose **Reclaim unused ticket** after funding closes. These are separate actions. Neither happens automatically.
 
 ## Where the money goes
 
 | Stage | Test XLM committed | Maximum network fee |
 | --- | --- | --- |
-| Provider setup | 2 in the joint account indefinitely, 0.5 reserved for the ticket, 0.0000001 transferred on ticket claim | 0.0004 |
+| Provider setup | 2.501 in the joint account, 1 reserved for the two-claimant ticket, 0.0000001 transferred on ticket claim | 0.0005 |
 | Customer funding | 6 across three balances plus 3 in temporary reserves at the tested base reserve | 0.0004 |
 | Provider visit request | 2 from the selected balance to the provider on approval | 0.0002 |
 | Customer recovery | 4 back to the customer for two unused visits | 0.0002 |
+| Expired unused ticket | 0.0000001 back to provider and 1 released from reserve | 0.0001 |
+| Account closure | 2.501 back to provider before fee | 0.0001 |
 
-The provider pays setup costs even if the customer never funds. There is no joint account cleanup or ticket cancellation flow. The same setup is uneconomical for small real purchases. The amounts here demonstrate ledger behavior only.
+Provider setup requires more temporary XLM than the original prototype. The benefit is an independent route to return it. Keep the provider account open. A missing destination can cause an applied transaction to fail and consume its preauthorization. The app checks that the destination exists before broadcasting, which cannot eliminate a race. A closed account returns a 404 lookup, so the app requires the successful merge receipt to confirm closure. Old version 1 offers are read-only here and cannot gain this authorization retroactively.
 
 ## How to check the settlement
 
-The offer link contains the hash of a confirmed setup transaction. The memo identifies the version, service and cutoff. The app reconstructs the transaction and checks the current joint account for two independent signers with equal weight and thresholds of two. The link identifies accounts, without certifying the business behind them.
+The offer link contains the hash of a confirmed setup transaction. The memo identifies the version, service and cutoff. The app reconstructs the transaction and checks the current joint account for two independent signers with equal weight and thresholds of two. Version 2 adds one weight-two [pre-authorized transaction](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). It matches only an account merge to the provider after the cutoff. It cannot authorize early claims. The link identifies accounts, without certifying the business behind them.
+
+The setup transaction has an exclusive maximum ledger M. The joint account starts below sequence M × 2³². Provider-sourced visits leave this sequence untouched. The merge uses that fixed target sequence, a minimum account sequence of 1 and minimum ledger M + 1, so the full transaction is known when the account is created. The setup window is twelve ledgers. If wallet review takes too long, check the receipt before creating a fresh offer. See [Stellar preconditions](https://developers.stellar.org/docs/learn/fundamentals/transactions/operations-and-transactions) and [merge constraints](https://developers.stellar.org/docs/learn/fundamentals/transactions/list-of-operations).
 
 The first operation of funding claims a one-stroop ticket. A second funding transaction cannot claim the same ticket. Claiming the ticket elsewhere invalidates the offer. Setup, funding and visit status come from Horizon history. A missing balance alone never counts as a paid visit. If history is unavailable, check the original transaction receipts. A Testnet reset can erase them.
 
@@ -36,7 +42,19 @@ A request carries a provider-signed transaction in the URL fragment. The custome
 
 With both servers running and Google Chrome installed, run `npm run test:checkout`. Allow several minutes for Friendbot and the ledger cutoff. The script runs two isolated mobile-sized browser contexts. The installed Varial SDK exchanges messages with a test double that signs with two disposable keys. No extension credentials are used. The transactions, signatures, fees and receipts are real Testnet operations. Separately run `npm test` for modified terms, signer changes, altered payees, added operations, expiry and replay checks.
 
-## Automated run with simulated extension prompts
+## Varial extension run
+
+The new film uses real Testnet screens from two isolated Varial 5.55.0 browser profiles. Captures are edited and the waiting period is shortened. All checkout tabs were closed before opening recovery. Run `node checkout/verify.mjs` to verify the signatures and transactions independently of the film. Both profiles ran on the same machine.
+
+[Provider setup](https://horizon-testnet.stellar.org/transactions/28ffd1bf1b52f5521c8df4a3ff10ae9397f7df8c2caf546073fe524e6b4fa32d) · [Customer funding](https://horizon-testnet.stellar.org/transactions/5f1d55346350eb45c41aaebf49a847eecfa57ab8d25f96c928fbf77a54317a00) · [Joint check-in](https://horizon-testnet.stellar.org/transactions/c48d6c06ed1e7b2103cf9ecb9b0c5f75d70990b51046c694a5aa61881a136687) · [Customer recovery](https://horizon-testnet.stellar.org/transactions/0a77c9b5c1b21fe0b67b75a96730b60ffdbee8103cde888ea450310c93e659d8) · [Reserve return](https://horizon-testnet.stellar.org/transactions/431dee587e2784086c15651b3ea2884be85af1635b47c71abfbcc015e22ddaa0)
+
+A separate, never-purchased offer shows [setup](https://horizon-testnet.stellar.org/transactions/d030c8c369c60a13cc28148a70735415be54d133541d496cc8e2fd4b8f8732da), [provider ticket reclaim](https://horizon-testnet.stellar.org/transactions/9b84061528b9d53ed22f42e53e3de1890598c3862ab21470a653a2afd069b14b) and [closure](https://horizon-testnet.stellar.org/transactions/0cacbf2699607995b258531a46a60bdd5f7f0ac361f7ae3d3e800c91101476e5). The provider spent 0.00007 test XLM in fees across those operations. No customer signature was needed.
+
+## Archived version 1 evidence
+
+These earlier runs used approval after delivery. Only new offers support check-in and account closure.
+
+### Automated run with simulated extension prompts
 
 The two mobile-sized contexts recorded the following Testnet transactions. These links can expire with Testnet history.
 
@@ -49,7 +67,7 @@ The two mobile-sized contexts recorded the following Testnet transactions. These
 
 Both pages rejected a simulated wrong-network response. The actual Varial 5.55.0 extension opened from checkout and cancellation returned control to the app. The separate run below used the extension itself.
 
-## Varial extension run
+### Original Varial extension run
 
 Two isolated Chrome for Testing profiles used Varial 5.55.0 with newly created wallets set to Test Net. Each account received disposable funds from Friendbot. The extension displayed the transaction prompts. The app never received either wallet's secret key.
 
@@ -60,4 +78,4 @@ Two isolated Chrome for Testing profiles used Varial 5.55.0 with newly created w
 5. The customer cancelled the first Varial confirmation at eligibility. Refresh showed both balances available. A second review and signature produced the [customer-only recovery](https://horizon-testnet.stellar.org/transactions/f8c7b16465dc0530f822cb3f5d88d81900ccd0fb1f43225047753c1be531ff8e) at 18:31:55 UTC. The customer received 3.99998 test XLM after a 0.00002 XLM fee.
 6. Refresh found no remaining claims. Reopening the original offer in the provider profile showed one paid visit and two recovered visits.
 
-Run `node checkout/verify.mjs` after installation to check the four Testnet transactions without connecting a wallet. The verifier checks the signers, transaction structure, balance IDs, cutoff and recovery fee. Ledger data proves the signatures and results. The browser observations above document which wallet software was used. Both profiles ran on one machine.
+The current verifier checks version 2 receipts. The verifier checks the signers, transaction structure, balance IDs, cutoff and recovery fee. Ledger data proves the signatures and results. The browser observations above document which wallet software was used. Both profiles ran on one machine.
