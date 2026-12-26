@@ -173,8 +173,11 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
     await click(b, "Review in Varial");
     await b.getByText(/Received /).waitFor();
     await b.getByText(/No matching/).waitFor();
+    // The provider returns after the deadline in a tab that has forgotten them.
+    await a.evaluate(() => sessionStorage.clear());
     await a.reload();
     await title(a, "Every visit is settled");
+    await click(a, "Connect Varial");
     assert.equal(await a.getByText("Recovered", { exact: true }).count(), 2);
     await click(a, "Return provider reserve");
     await a.getByText("Account closed", { exact: true }).waitFor();

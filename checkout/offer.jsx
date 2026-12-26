@@ -81,6 +81,13 @@ function headline(p, role) {
         "Each visit needs both signatures until the deadline. After that, only you can claim what is left.",
       ];
 }
+// Someone can return in a fresh tab long after the deadline. Offer a wallet
+// connection for as long as either side still has something to collect.
+const unfinished = (p) =>
+  p.now < p.cutoff ||
+  !p.merged ||
+  count(p, "Reserved") > 0 ||
+  (!p.rows && !p.reclaimed && !p.externalTicket);
 export function Offer(props) {
   const { p, role, seconds, onConnect, address } = props;
   const [title, detail] = headline(p, role);
@@ -112,7 +119,7 @@ export function Offer(props) {
       />
       <Stack>
         {p.version === 1 && <Alert>Archived offer · read only</Alert>}
-        {!address && p.version === 2 && open && (
+        {!address && p.version === 2 && unfinished(p) && (
           <Button size="lg" color={ink} onClick={onConnect}>
             Connect Varial
           </Button>
