@@ -36,7 +36,7 @@ A request carries a provider-signed transaction in the URL fragment. The custome
 
 With both servers running and Google Chrome installed, run `npm run test:checkout`. Allow several minutes for Friendbot and the ledger cutoff. The script runs two isolated mobile-sized browser contexts. The installed Varial SDK exchanges messages with a test double that signs with two disposable keys. No extension credentials are used. The transactions, signatures, fees and receipts are real Testnet operations. Separately run `npm test` for modified terms, signer changes, altered payees, added operations, expiry and replay checks.
 
-## Evidence from the browser run
+## Automated run with simulated extension prompts
 
 The two mobile-sized contexts recorded the following Testnet transactions. These links can expire with Testnet history.
 
@@ -47,4 +47,17 @@ The two mobile-sized contexts recorded the following Testnet transactions. These
 | Decline locally, reopen and approve the first visit | [Joint payment of 2 XLM](https://horizon-testnet.stellar.org/transactions/5c6dacb1b8a50bcd1a88c00956238a822e01cab28f3d0f5f4f6942c65fc73ac0) |
 | Recover the two remaining visits after expiry | [Customer claim of 3.99998 XLM after fees](https://horizon-testnet.stellar.org/transactions/19efb4a7351fd55f4698529913fcb05d94db93f76e4ac3ac58bdbbdd58f07ae5) |
 
-Both pages rejected a simulated wrong-network response. The actual Varial 5.55.0 extension opened from checkout and cancellation returned control to the app. Signing through the extension remains unverified.
+Both pages rejected a simulated wrong-network response. The actual Varial 5.55.0 extension opened from checkout and cancellation returned control to the app. The separate run below used the extension itself.
+
+## Varial extension run
+
+Two isolated Chrome for Testing profiles used Varial 5.55.0 with newly created wallets set to Test Net. Each account received disposable funds from Friendbot. The extension displayed the transaction prompts. The app never received either wallet's secret key.
+
+1. The provider signed [setup](https://horizon-testnet.stellar.org/transactions/6e29863c5c2ee061cde5dc896c5733b08cee69fad842c631efdb1df10b6badd9) and shared the offer.
+2. The customer signed [funding](https://horizon-testnet.stellar.org/transactions/99c7033433edf8fcba9ed2366fa44c05a214526c73a5417d5b1e42084f0dde73) in the second profile.
+3. The provider requested one visit. The customer approved [the same transaction](https://horizon-testnet.stellar.org/transactions/af7170fd41cd5d51fcaa7820d3a80617ac59b19541f650da30008346c895a2d1). Both profiles showed the paid visit.
+4. All checkout tabs closed. The customer connected to the standalone recovery page. It found the two remaining balances locked until 18:31:20 UTC on December 26, 2026.
+5. The customer cancelled the first Varial confirmation at eligibility. Refresh showed both balances available. A second review and signature produced the [customer-only recovery](https://horizon-testnet.stellar.org/transactions/f8c7b16465dc0530f822cb3f5d88d81900ccd0fb1f43225047753c1be531ff8e) at 18:31:55 UTC. The customer received 3.99998 test XLM after a 0.00002 XLM fee.
+6. Refresh found no remaining claims. Reopening the original offer in the provider profile showed one paid visit and two recovered visits.
+
+Run `node checkout/verify.mjs` after installation to check the four Testnet transactions without connecting a wallet. The verifier checks the signers, transaction structure, balance IDs, cutoff and recovery fee. Ledger data proves the signatures and results. The browser observations above document which wallet software was used. Both profiles ran on one machine.

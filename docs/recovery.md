@@ -15,7 +15,7 @@ A mobile browser test returned 1.99999 test XLM per claim after fees. Inspect th
 
 ## Inspect an existing account
 
-Enter a public G address and choose **Find balances**. Never enter a secret key. To sign, use Varial on Testnet with that same account and enough spendable XLM for fees. The wallet extension path still needs a live end-to-end test.
+Enter a public G address and choose **Find balances**. Never enter a secret key. To sign, use Varial on Testnet with that same account and enough spendable XLM for fees. The [two-wallet Testnet run](checkout.md#varial-extension-run) verified cancellation and customer-only recovery in Varial 5.55.0.
 
 The page looks for native XLM with two complementary time conditions and the scanned address as the later claimant. Other applications may use this pattern. The match does not establish the provider or prove a service was delivered. Check balance IDs before choosing up to three entries.
 

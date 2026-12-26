@@ -8,7 +8,7 @@ Ship one automated package on Testnet. A local guide runs disposable signing rol
 
 ## Phase 1 · Customer-controlled recovery
 
-**In progress.** The [standalone browser build](recovery.md) passed a two-claim mobile practice run. The clean-device test with a separately controlled wallet and a partially used package remains open.
+**In progress.** The [standalone browser build](recovery.md) passed a two-claim mobile practice run. The [Varial run](checkout.md#varial-extension-run) recovered a partially used package after checkout closed. A separate physical device remains untested.
 
 1. Extract a typed, paginated Horizon reader and classify claim predicates. Unit-test both sides of T, unknown trees, duplicates, unrelated assets and malformed pages.
 2. Ship a standalone recovery bundle with separate build and version. Show public IDs, exact gross value, network, signing role and estimated fee. Require manual selection before building an envelope.
@@ -18,7 +18,7 @@ Ship one automated package on Testnet. A local guide runs disposable signing rol
 
 ## Phase 2 · Two-party checkout and service delivery
 
-**In progress.** The [checkout browser test](checkout.md) verified two disposable signers, a declined and reopened request, confirmed payment and recovery after expiry. Stellar rejected a competing approval and duplicate funding. Real extension signing and shared dispute status remain open.
+**In progress.** The [checkout browser test](checkout.md) verified two disposable signers, a declined and reopened request, confirmed payment and recovery after expiry. Stellar rejected a competing approval and duplicate funding. The separate two-profile Varial 5.55.0 run passed from offer to customer-only recovery. Shared dispute status remains open.
 
 1. Implement a provider offer with stable terms, provider identity and a shared link. Reject modified terms and expired quotes before funding.
 2. Implement the customer's cost review including reserve, deadline and network fees. Create the joint account, verify its signer set, submit funding once and reconcile after reload.
