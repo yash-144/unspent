@@ -2,23 +2,23 @@
 
 This local prototype uses two browser profiles, a public offer link and a signed request link. The provider and customer never need to copy a private key into Unspent. Use separate, funded, disposable Testnet accounts. Never use a personal account.
 
-## Practice with one browser tab
+## Demo mode in one browser tab
 
-To try the flow without an extension, run `npm run checkout`, open [checkout](http://127.0.0.1:4175) and choose **Try it with practice wallets**. Friendbot funds two disposable keys, held in that tab's `sessionStorage`. Switch between **Provider** and **Customer** with the control at the top, or with the **Continue as** buttons. The default window is four minutes. **End practice and discard both keys** clears them.
+To try the flow without an extension, run `npm run checkout`, open [checkout](http://127.0.0.1:4175) and choose **Try the demo**. Friendbot funds two disposable keys, held in that tab's `sessionStorage`. Switch between **Business** and **Customer** with the control at the top, or with the **Continue as** buttons. The default window is four minutes. **Leave the demo** clears them.
 
-The transactions are real Testnet operations, but one person holds both keys. It demonstrates the transactions, not independent custody. The two-profile flow below keeps the keys apart. The [README](../README.md#how-to-run) lists each practice step.
+The transactions are real Testnet operations, but one person holds both keys. It demonstrates the transactions, not independent custody. The two-profile flow below keeps the keys apart. The [README](../README.md#how-to-run) lists each demo step.
 
 ## Try a visit
 
 Run `npm ci` once. In separate terminals start `npm run checkout` and `npm run recovery`. Checkout also serves recovery at `/recovery/`. The second server shows that recovery runs on its own. Both profiles need access to the same local machine. Open [checkout](http://127.0.0.1:4175) in each. Choose Testnet in Varial before connecting.
 
 1. **Customer** — choose **Connect Varial**, then **I’m the customer**. Copy the **Wallet address** and send it to the provider.
-2. **Provider** — connect and keep **I provide the service** selected. Choose a service, paste the address into **Customer Testnet address** and review **What you set aside**. Choose **Sign offer**, then **Copy offer link**. Set the visits, price and time until recovery opens. The default is 30 days. Choose ten minutes to follow this walkthrough to the end.
-3. **Customer** — open the link, choose **Connect Varial** if asked and verify both addresses under **Addresses and deadline** with the provider. Check the cutoff in UTC there. Choose **Lock 6 XLM** and review the wallet request. The button shows your package total. The page states when funding closes.
-4. **Provider** — the open page rereads Stellar every ten seconds and shows when funding confirms. At the meeting, before providing service, choose **Request check-in 1**, sign and send the signed visit link. Keep the link private. Make one request at a time.
-5. **Customer** — open the request and check the visit. Choose **Leave unpaid** if you are not ready. This closes the request locally. The same link can still be reopened. **Pay 2 XLM now** immediately releases this visit. Only unpaid visits remain recoverable. The provider must see this specific visit marked **Paid** and can check its receipt before starting. If the provider fails to deliver after payment, Unspent cannot reverse it.
-6. **Customer** — close checkout. After expiry, open [recovery](http://127.0.0.1:4174), choose **Use Varial** with the same wallet and compare the IDs. Select the two remaining balances, choose **Review claim** and then **Review in Varial**. After confirmation, reload the original offer in either profile to see one paid and two recovered visits.
-7. **Provider** — after the cutoff, open the saved offer link and choose **Return provider reserve**. This submits the exact transaction authorized at setup. No fresh signature is needed. If no purchase occurred, also choose **Reclaim unused ticket** after funding closes. These are separate actions. Neither happens automatically.
+2. **Provider** — connect and keep **I’m the business** selected. Choose a service, paste the address into **Customer’s wallet address** and review **What it costs you**. Choose **Create offer**, then **Copy offer link**. Set the visits, price and time until recovery opens. The default is 30 days. Choose ten minutes to follow this walkthrough to the end.
+3. **Customer** — open the link, choose **Connect Varial** if asked and verify both addresses under **Addresses and dates** with the provider. Check the cutoff in UTC there. Choose **Lock 6 XLM** and review the wallet request. The button shows your package total. The page states when funding closes.
+4. **Provider** — the open page rereads Stellar every ten seconds and shows when funding confirms. At the meeting, before providing service, choose **Ask for payment for visit 1**, sign and send the signed visit link. Keep the link private. Make one request at a time.
+5. **Customer** — open the request and check the visit. Choose **Not yet** if you are not ready. This closes the request locally. The same link can still be reopened. **Pay 2 XLM now** immediately releases this visit. Only unpaid visits remain recoverable. The provider must see this specific visit marked **Paid** and can check its receipt before starting. If the provider fails to deliver after payment, Unspent cannot reverse it.
+6. **Customer** — close checkout. After expiry, open [recovery](http://127.0.0.1:4174), choose **Connect Varial** with the same wallet and compare the IDs. Select the two remaining balances, choose **Take it back** and then **Approve in Varial**. After confirmation, reload the original offer in either profile to see one paid and two recovered visits.
+7. **Provider** — after the cutoff, open the saved offer link and choose **Take back my deposit**. This submits the exact transaction authorized at setup. No fresh signature is needed. If no purchase occurred, also choose **Take back my 1 XLM** after funding closes. These are separate actions. Neither happens automatically.
 
 The tab remembers the connected public address, so a reload does not require connecting again. Each signature rechecks the selected wallet.
 
@@ -74,7 +74,7 @@ With both servers running and Google Chrome installed, run `npm run test:checkou
 
 ## End a pass early
 
-Either side can choose **Propose refunding …** on an open pass, sign and send the link. The other side opens it and chooses **Agree and refund …** or **Keep the pass**. Nothing moves until the second signature.
+Either side can choose **Ask for … back** or **Offer to refund …** on an open pass, sign and send the link. The other side opens it and chooses **Agree and refund …** or **Keep the pass**. Nothing moves until the second signature.
 
 The agreement is one transaction. It claims every unpaid visit, pays that total to the customer and returns the remaining deposit to the provider by closing the joint account. If any part fails, none of it happens. Visits already paid stay paid. Paying another visit first cancels the proposal, because both use the joint account's next sequence number. If every visit is already paid, the provider can ask the customer to release the deposit early in the same way.
 
@@ -116,7 +116,7 @@ On December 26, 2026 UTC the current checkout ran with two Varial 5.55.0 wallets
 
 Step 5 exposed a defect. After the deadline, a provider who had closed their tab was not offered a wallet connection, so the return button never appeared. The page now offers it while either side has something left to collect, and the browser test returns the same way. The provider's receipt above was made with the fix.
 
-The film also shows a [practice run](#practice-with-one-browser-tab), where one tab held both keys.
+The film also shows a [demo run](#demo-mode-in-one-browser-tab), where one tab held both keys.
 
 [Provider setup](https://horizon-testnet.stellar.org/transactions/aa55bccc24158b429af9787dfeaeba156bcb8ebdcf0b7cb7cb42eace06e25902) · [Customer funding](https://horizon-testnet.stellar.org/transactions/be8dbaf899087f7fe69acfdddb4400f39a469b2b0f5e2f69b5059249cc326b6d) · [Joint check-in](https://horizon-testnet.stellar.org/transactions/629d948fba140d90df6daa6a52c969d069fc794ab0ea25211ec56e67d249ad52) · [Customer recovery](https://horizon-testnet.stellar.org/transactions/f570242862394cafe999dedd0617ae72920da04c700adaa56f1eb265ae364a8d) · [Reserve return](https://horizon-testnet.stellar.org/transactions/d2e89a0fc9a1b4d3abf6bb458279e7ea7e87142f791c4ffd8c7ab1171b393735)
 

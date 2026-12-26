@@ -40,7 +40,7 @@ For each conversation, keep a private, consented record of the date, anonymous p
 | | Definition |
 | --- | --- |
 | Who | UK driving schools and clinics that publish their own terms, sell prepaid blocks and also take payment per visit. Chosen to include some that refund unused visits and some that do not. Then five people who bought a prepaid package in the past year. |
-| What | A 25-minute call. First ten minutes on their last block sale, payout dates, cancellations and last dispute, before any demo. Then a practice package on Testnet with no money involved. |
+| What | A 25-minute call. First ten minutes on their last block sale, payout dates, cancellations and last dispute, before any demo. Then a demo package on Testnet with no money involved. |
 | Rehearsals | The customer declines at check-in. The provider disappears after one paid visit. |
 | Ask at the end | Would you schedule a no-money trial with one real customer? If so, on what date and with which package? |
 | Counts as evidence | A dated reply from the business, or a trial with a named package and an agreed date. |

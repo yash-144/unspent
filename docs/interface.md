@@ -66,13 +66,13 @@ The [dependency manifest](../package.json) pins React, Mantine Core and Mantine 
 
 ## 4. Wallet-backed journeys
 
-These are built in [checkout](checkout.md) and [recovery](recovery.md), with Varial or disposable practice keys. In practice mode one person holds both keys.
+These are built in [checkout](checkout.md) and [recovery](recovery.md), with Varial or disposable demo keys. In demo mode one person holds both keys.
 
 **Provider** · Review a fixed offer, confirm the payout account and share the terms. At check-in before starting, sign one request bound to its balance ID and deadline. Show **Don’t start yet** until the visit reads **Paid**. A declined or expired request does not pay the provider.
 
-**Customer** · Review the full commitment, fee, reserve, recovery time and independent exit instructions. **Lock 6 XLM** opens wallet approval. For a subsequent request, ask **“Ready to start visit 1?”**, using the visit’s number. Offer **Pay 2 XLM now** and **Leave unpaid**. A rejection leaves funds locked. A transaction timeout requires reconciliation before retry.
+**Customer** · Review the full commitment, fee, reserve, recovery time and independent exit instructions. **Lock 6 XLM** opens wallet approval. For a subsequent request, ask **“Ready to start visit 1?”**, using the visit’s number. Offer **Pay 2 XLM now** and **Not yet**. A rejection leaves funds locked. A transaction timeout requires reconciliation before retry.
 
-**Independent client** · Discover entries with the customer’s own wallet and public network data. Verify terms and show the exact positions, gross amount, fee and net. **Review claim** precedes a separate confirmation. Show **No matching XLM balances at this ledger** when nothing matches. Never infer a refund from absence.
+**Independent client** · Discover entries with the customer’s own wallet and public network data. Verify terms and show the exact positions, gross amount, fee and net. **Take it back** precedes a separate confirmation. Show **There’s no money to take back for this wallet right now** when nothing matches. Never infer a refund from absence.
 
 ## 5. Acceptance checks
 
