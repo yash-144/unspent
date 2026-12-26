@@ -25,12 +25,13 @@ import {
 import { connect } from "./wallet.mjs";
 import { check, digest, total } from "./protocol.mjs";
 import * as steps from "./actions.mjs";
+import { pack, unpack } from "./link.mjs";
 import { useOffer } from "./use-offer.mjs";
 import { Start, Welcome } from "./start.jsx";
 import { Offer, punches } from "./offer.jsx";
 
 window.addEventListener("hashchange", () => location.reload());
-const [hash, raw] = location.hash.slice(1).split("~"),
+const { hash, raw } = unpack(location.hash),
   home = location.href.split("#")[0],
   offerLink = home + "#" + hash;
 // Remembers the public address in this tab. Signing rechecks the live wallet.
@@ -53,6 +54,7 @@ function App() {
     [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
     [request, setRequest] = useState(null),
+    [proposal, setProposal] = useState(null),
     [draft, setDraft] = useState(null),
     [pending, setPending] = useState("");
   const { p, refresh, seconds } = useOffer(hash, !!busy);
@@ -142,8 +144,14 @@ function App() {
     request: (id) =>
       work("Signing the request", async () => {
         const xdr = await steps.requestVisit(hash, id, address);
-        setRequest({ id, url: offerLink + "~" + xdr });
+        setRequest({ id, url: offerLink + "~" + pack(xdr) });
       }),
+    propose: () =>
+      work("Signing the proposal", async () => {
+        const { xdr, sequence } = await steps.proposeEnding(hash, address);
+        setProposal({ sequence, url: offerLink + "~" + pack(xdr) });
+      }),
+    agree: step("Ending the pass", () => steps.agreeEnding(hash, raw, address)),
   };
   function switchTo(next, url) {
     updatePractice({ role: next });
@@ -155,8 +163,13 @@ function App() {
     request && p?.rows?.find((r) => r.id === request.id)?.state === "Reserved"
       ? request
       : null;
-  // The pass previews an offer while the provider is still writing it.
-  const shown = p ?? (address ? draft : null);
+  // Any payment on this pass overtakes an earlier proposal to end it.
+  const proposed =
+    proposal && !p?.merged && p?.sequence === proposal.sequence
+      ? proposal
+      : null;
+  // Before an offer exists, the pass previews an example or the draft terms.
+  const shown = p ?? (hash ? null : draft);
   const offers = address && !hash ? remembered(address) : [];
 
   return (
@@ -198,6 +211,7 @@ function App() {
                 p={{ ...p, setup: hash }}
                 link={offerLink}
                 request={open}
+                proposal={proposed}
                 blocked={!!busy || !!pending}
                 onSwitch={switchTo}
                 onConnect={() => work("Connecting", pick)}
@@ -215,6 +229,7 @@ function App() {
             />
           ) : (
             <Welcome
+              onPreview={setDraft}
               busy={busy}
               onConnect={() => work("Connecting", pick)}
               onPractice={() =>

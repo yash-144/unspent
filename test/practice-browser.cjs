@@ -7,6 +7,8 @@ const { chromium } = require("playwright-core"),
 const base = process.env.BASE || "http://127.0.0.1:4175/",
   shots = process.env.SHOTS,
   width = Number(process.env.WIDTH || 390);
+// SERVICE=Appointments picks another service.
+// END=customer or END=provider ends the pass by agreement after one payment.
 // PACKAGE=10x40.5x30 sells ten visits at 40.5 XLM over 30 days. The run then
 // stops after one payment, because its deadline is a month away.
 const [visits, price, days] = (process.env.PACKAGE || "3x2")
@@ -49,10 +51,14 @@ const xlm = (n) => String(n * price) + " XLM";
   }
   try {
     await p.goto(base);
-    await title("Prepay for three. Keep what you don’t use.");
+    await title("Protect what you haven’t used.");
     await stage("welcome");
     await click("Try it with practice wallets");
     await title("Create an offer");
+    if (process.env.SERVICE) {
+      await p.getByRole("combobox", { name: "Service" }).click();
+      await p.getByRole("option", { name: process.env.SERVICE }).click();
+    }
     if (days) {
       await p.getByLabel("Visits").fill(String(visits));
       await p.getByLabel("Price per visit").fill(String(price));
@@ -91,6 +97,37 @@ const xlm = (n) => String(n * price) + " XLM";
     await p.getByText("Visit 1 paid").waitFor();
     await stage("paid");
     const offer = p.url().split("~")[0];
+    const end = process.env.END;
+    if (end) {
+      const other = end === "customer" ? "provider" : "customer";
+      const side = (name) =>
+        p
+          .getByLabel("Practice side")
+          .getByText(name === "provider" ? "Provider" : "Customer")
+          .click();
+      await side(end);
+      await click("Propose refunding " + xlm(visits - 1));
+      await p.getByLabel("Signed ending link").waitFor();
+      await stage("proposed");
+      await click("Continue as " + other);
+      await button("Agree and refund " + xlm(visits - 1)).waitFor();
+      await stage("agree");
+      await click("Keep the pass");
+      await title(
+        other === "provider"
+          ? xlm(1) + " earned"
+          : xlm(visits - 1) + " unspent",
+      );
+      await p.goBack();
+      await click("Agree and refund " + xlm(visits - 1));
+      await title("This pass ended early");
+      await side("provider");
+      await p.getByText("Account closed", { exact: true }).waitFor();
+      await stage("ended");
+      assert.deepEqual(crashes, []);
+      console.log("PASSED", offer);
+      return;
+    }
     if (days) {
       await p.getByText(/^(\d+ days? \d+ hours?|\d+:\d\d:\d\d)$/).waitFor();
       // The provider can find this offer again from the home page.

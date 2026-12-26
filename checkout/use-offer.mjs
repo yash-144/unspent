@@ -19,7 +19,8 @@ export function useOffer(hash, paused) {
     }
     return fresh;
   }, [hash]);
-  const live = !!p && (p.now < p.cutoff || p.ledger <= p.maxLedger);
+  const live =
+    !!p && !p.merged && (p.now < p.cutoff || p.ledger <= p.maxLedger);
   useEffect(() => {
     if (!live) return;
     const tick = setInterval(

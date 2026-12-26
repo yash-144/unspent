@@ -12,7 +12,17 @@ import { Facts, Receipt, ink } from "../src/ui.jsx";
 import { short, xlm } from "../recovery/ledger.mjs";
 import { needed } from "./actions.mjs";
 import { Share } from "./share.jsx";
-import { deposit, parse, total } from "./protocol.mjs";
+import {
+  approveEnding,
+  approveRequest,
+  deposit,
+  isEnding,
+  next,
+  parse,
+  proposer,
+  refundable,
+  total,
+} from "./protocol.mjs";
 
 const time = (t) => new Date(t * 1000).toUTCString().slice(5, 25) + " UTC";
 const two = (n) => String(n).padStart(2, "0");
@@ -27,13 +37,16 @@ export function clockText(s) {
 }
 const count = (p, state) =>
   p.rows?.filter((r) => r.state === state).length ?? 0;
-const worth = (p, state) => short(p.price * BigInt(count(p, state))) + " XLM";
+const worth = (p, ...states) =>
+  short(p.price * states.reduce((n, s) => n + BigInt(count(p, s)), 0n)) +
+  " XLM";
 
 export function punches(p) {
   return Array.from({ length: p?.visits ?? 3 }, (_, i) => {
     const state = p?.rows?.[i].state;
     if (state === "Paid") return { label: "Paid", mark: "paid" };
-    if (state === "Recovered") return { label: "Recovered", mark: "back" };
+    if (state === "Recovered" || state === "Refunded")
+      return { label: state, mark: "back" };
     if (state === "Reserved")
       return { label: p.now >= p.cutoff ? "Claimable" : "Reserved" };
     return { label: state ?? "Visit " + (i + 1) };
@@ -65,6 +78,11 @@ function headline(p, role) {
       `Lock ${short(total(p))} XLM for ${plural(p.visits, "visit")}. The provider is paid for one visit at a time, only when you both sign.`,
     ];
   }
+  if (count(p, "Refunded"))
+    return [
+      "This pass ended early",
+      `Both sides agreed. ${worth(p, "Refunded")} returned to the customer and the provider kept ${worth(p, "Paid")} for visits already paid.`,
+    ];
   if (!held)
     return [
       "Every visit is settled",
@@ -93,7 +111,6 @@ function headline(p, role) {
 // Someone can return in a fresh tab long after the deadline. Offer a wallet
 // connection for as long as either side still has something to collect.
 const unfinished = (p) =>
-  p.now < p.cutoff ||
   !p.merged ||
   count(p, "Reserved") > 0 ||
   (!p.rows && !p.reclaimed && !p.externalTicket);
@@ -112,15 +129,15 @@ export function Offer(props) {
       <Facts
         rows={[
           ["Paid to provider", worth(p, "Paid")],
-          count(p, "Recovered")
-            ? ["Back with the customer", worth(p, "Recovered")]
-            : ["Held on Stellar for unused visits", worth(p, "Reserved")],
-          open
+          count(p, "Recovered") + count(p, "Refunded")
+            ? ["Back with the customer", worth(p, "Recovered", "Refunded")]
+            : ["Unused balance held on Stellar", worth(p, "Reserved")],
+          open && !p.merged
             ? [
                 "Recovery opens in",
                 seconds ? clockText(seconds) : "Waiting for the next ledger",
               ]
-            : ["Recovery opened", time(p.cutoff)],
+            : [open ? "Deadline was" : "Recovery opened", time(p.cutoff)],
         ]}
       />
       <Stack>
@@ -149,7 +166,10 @@ export function Offer(props) {
   );
 }
 function NextStep(props) {
-  const { p, role, act, blocked, lab, onSwitch, link } = props;
+  const { p, role, act, blocked, lab, onSwitch, link } = props,
+    incoming = props.raw && read(props.raw);
+  if (p.rows && !p.merged && incoming && isEnding(incoming))
+    return <Agree {...props} t={incoming} />;
   if (p.externalTicket || (!p.rows && p.now >= p.closes))
     return <Returns {...props} />;
   if (!p.rows) {
@@ -185,6 +205,7 @@ function NextStep(props) {
       )
     );
   }
+  if (p.merged && p.now < p.cutoff) return <Returns {...props} />;
   if (p.now >= p.cutoff)
     return (
       <>
@@ -199,12 +220,118 @@ function NextStep(props) {
           </Button>
         )}
         <Returns {...props} />
+        {p.spent && <Propose {...props} />}
       </>
     );
-  return role === "provider" ? (
-    <Collect {...props} />
-  ) : (
-    role === "customer" && <Approve {...props} />
+  return (
+    <>
+      {role === "provider" && !props.proposal && <Collect {...props} />}
+      {role === "customer" && !props.proposal && <Approve {...props} />}
+      <Propose {...props} />
+    </>
+  );
+}
+// Either side can offer to end the pass. It takes both signatures.
+function Propose({ p, role, act, blocked, proposal, lab, onSwitch }) {
+  if (p.version < 4 || !role || p.merged) return null;
+  const other = role === "provider" ? "customer" : "provider",
+    back = short(p.price * BigInt(refundable(p).length)) + " XLM",
+    refund = refundable(p).length > 0;
+  // With nothing to refund, ending early only helps the provider.
+  if (!refund && role !== "provider") return null;
+  if (proposal)
+    return (
+      <>
+        <Alert color="orange" title={`Waiting for the ${other}`}>
+          Nothing has moved. Send this link to the {other}. The pass ends when
+          they sign, and this page updates. Paying another visit cancels the
+          proposal.
+        </Alert>
+        <Share value={proposal.url} label="Signed ending link" />
+        {lab && (
+          <Button
+            size="lg"
+            color={ink}
+            onClick={() => onSwitch(other, proposal.url)}
+          >
+            Continue as {other}
+          </Button>
+        )}
+      </>
+    );
+  return (
+    <Stack gap={4} className="ending">
+      <Text fw={700}>
+        {refund
+          ? "Need to stop early?"
+          : p.spent
+            ? "Release the deposit together"
+            : "All visits paid"}
+      </Text>
+      <Text size="sm" className="quiet">
+        {refund
+          ? `If you both agree, ${back} goes back to the customer and the deposit returns to the provider now.`
+          : "If the customer agrees, your deposit comes back right away."}
+      </Text>
+      <Button
+        variant="subtle"
+        px={0}
+        justify="start"
+        disabled={blocked}
+        onClick={act.propose}
+      >
+        {refund ? `Propose refunding ${back}` : "Ask to return the deposit"}
+      </Button>
+    </Stack>
+  );
+}
+function Agree({ p, t, role, address, act, blocked, onDecline }) {
+  let from, problem;
+  try {
+    from = proposer(p, t);
+    approveEnding(p, t, address);
+  } catch (e) {
+    problem = e.message;
+  }
+  const count = refundable(p).length,
+    back = short(p.price * BigInt(count)) + " XLM";
+  if (!role) return null;
+  if (problem)
+    return (
+      <>
+        <Alert
+          title={
+            from === role
+              ? "Waiting for the other side"
+              : "Can’t end it with this link"
+          }
+        >
+          {from === role
+            ? "You signed this proposal. The other side has to open the link and agree."
+            : problem}
+        </Alert>
+        <Button size="lg" variant="light" onClick={onDecline}>
+          Back to the pass
+        </Button>
+      </>
+    );
+  return (
+    <>
+      <Alert color="grape" title={`The ${from} wants to end this pass`}>
+        {count > 0 &&
+          `${back} for ${plural(count, "unused visit")} returns to the customer. `}
+        The deposit returns to the provider. This happens at once and can’t be
+        undone. Visits already paid stay paid.
+      </Alert>
+      <Button size="lg" color={ink} disabled={blocked} onClick={act.agree}>
+        {count > 0
+          ? `Agree and refund ${back}`
+          : "Agree and return the deposit"}
+      </Button>
+      <Button size="lg" variant="light" onClick={onDecline}>
+        Keep the pass
+      </Button>
+    </>
   );
 }
 function Collect({ p, act, blocked, request, lab, onSwitch }) {
@@ -247,17 +374,31 @@ function Collect({ p, act, blocked, request, lab, onSwitch }) {
     </>
   );
 }
-function requestedId(raw) {
+function read(raw) {
   try {
-    return parse(raw).operations[0].balanceId;
+    return parse(raw);
   } catch {
     return null;
   }
 }
+// A request that would be refused on signing must not show a pay button.
+function payable(p, id, t) {
+  if (p.version < 4) return true;
+  try {
+    approveRequest(p, id, t, next(p), p.now);
+    return true;
+  } catch {
+    return false;
+  }
+}
 function Approve({ p, act, blocked, raw, lab, onSwitch, onDecline }) {
-  const id = raw && requestedId(raw),
+  const t = raw && read(raw),
+    id = t?.operations[0].balanceId,
     settled = p.rows.findIndex((r) => r.id === id),
-    index = settled >= 0 && p.rows[settled].state === "Reserved" ? settled : -1;
+    index =
+      settled >= 0 && p.rows[settled].state === "Reserved" && payable(p, id, t)
+        ? settled
+        : -1;
   if (index >= 0)
     return (
       <>
@@ -331,6 +472,11 @@ function Returns({ p, role, act, blocked }) {
           {xlm(p.returned)} XLM returned to the provider.{" "}
           <Receipt hash={p.merged} />
         </Alert>
+      ) : p.spent ? (
+        <Alert color="orange" title="The deposit return failed once">
+          Its one-time authorization is used up. The customer’s money is not
+          affected. You can still get the deposit back if the customer agrees.
+        </Alert>
       ) : ready ? (
         <Button
           size="lg"
@@ -385,6 +531,7 @@ function Details({ p }) {
             {p.reclaimed && (
               <Line label="Unused ticket returned" hash={p.reclaimed} />
             )}
+            {p.spent && <Line label="Deposit return failed" hash={p.spent} />}
             {p.merged && <Line label="Joint account closed" hash={p.merged} />}
           </Stack>
         </Accordion.Panel>

@@ -10,6 +10,9 @@ import {
   Memo,
 } from "@stellar/stellar-sdk";
 import { stroops } from "../demo/terms.mjs";
+import { readFileSync } from "node:fs";
+import { services } from "../checkout/protocol.mjs";
+import { pack, unpack } from "../checkout/link.mjs";
 import {
   mergeReserve,
   reclaimTicket,
@@ -23,6 +26,11 @@ import {
   verifyJoint,
   signature,
   settled,
+  approveEnding,
+  endPass,
+  isEnding,
+  proposer,
+  refundable,
   deposit,
   issuer,
   closing,
@@ -264,4 +272,99 @@ test("offers made in earlier formats keep their original check-ins", () => {
   assert.equal(deposit(3), "2.501");
   assert.equal(issuer(old), old.provider);
   assert.equal(visit(old, p.ticket, "9").source, old.provider);
+});
+
+// Ten visits at 40.50 XLM with the first already paid.
+function used(change = {}) {
+  const q = terms(parse(custom().toXDR())),
+    f = fund(q, "20");
+  return {
+    ...q,
+    now: 1,
+    sequence: "100",
+    rows: Array.from({ length: 10 }, (_, i) => ({
+      id: f.getClaimableBalanceId(i + 1),
+      state: i ? "Reserved" : "Paid",
+    })),
+    ...change,
+  };
+}
+test("an early ending refunds every unpaid visit and nothing else", () => {
+  const q = used(),
+    ids = refundable(q),
+    t = parse(endPass(q, ids, "101").toXDR());
+  assert.equal(ids.length, 9);
+  assert.ok(isEnding(t));
+  assert.equal(isEnding(visit(q, ids[0], "101")), false);
+  const pay = t.operations.find((o) => o.type === "payment");
+  assert.equal(pay.destination, q.customer);
+  assert.equal(stroops(pay.amount), 9n * 405000000n);
+  assert.equal(t.operations.at(-1).destination, q.provider);
+  assert.ok(t.operations.every((o) => o.source === q.joint));
+  assert.equal(Number(t.timeBounds.maxTime), q.cutoff - 1);
+});
+test("only the other side can agree, and only to the current terms", () => {
+  const q = used(),
+    ids = refundable(q),
+    make = (p = q, list = ids, seq = "101") => {
+      const t = endPass(p, list, seq);
+      t.sign(m);
+      return t;
+    };
+  assert.equal(proposer(q, make()), "provider");
+  approveEnding(q, make(), q.customer);
+  assert.throws(() => approveEnding(q, make(), q.provider), /other side/);
+  // A visit left out, a payee swapped, a payment since, or an ended pass.
+  assert.throws(() => approveEnding(q, make(q, ids.slice(1)), q.customer));
+  assert.throws(() => approveEnding(q, make(q, []), q.customer));
+  assert.throws(() =>
+    approveEnding(q, make({ ...q, customer: q.provider }), q.customer),
+  );
+  assert.throws(() =>
+    approveEnding({ ...q, sequence: "101" }, make(), q.customer),
+  );
+  assert.throws(() => approveEnding({ ...q, merged: "x" }, make(), q.customer));
+  const forged = endPass(q, ids, "101");
+  forged.sign(Keypair.random());
+  assert.throws(() => approveEnding(q, forged, q.customer), /signature/);
+  // After the deadline the customer claims alone. Only the deposit is left.
+  assert.deepEqual(refundable(used({ now: q.cutoff })), []);
+  assert.throws(() => endPass({ ...q, version: 3 }, ids, "101"));
+});
+test("signed links survive being re-encoded by other apps", () => {
+  const hash = "a".repeat(64),
+    t = visit(p, id, "101");
+  t.sign(m);
+  const xdr = t.toXDR(),
+    link = hash + "~" + pack(xdr);
+  assert.match(link, /^[\w~-]+$/);
+  for (const text of [
+    link,
+    "#" + link,
+    encodeURIComponent(link),
+    encodeURIComponent(encodeURIComponent(link)),
+    link.replace("~", "%7E"),
+    // Links shared before this change carried plain base64.
+    hash + "~" + xdr,
+    hash + "~" + encodeURIComponent(xdr),
+    hash + "~" + xdr.replaceAll("+", " "),
+  ])
+    assert.deepEqual(unpack(text), { hash, raw: xdr }, text.slice(60, 80));
+  assert.deepEqual(unpack("#" + hash), { hash });
+  assert.equal(unpack("%E0%A4%A").hash, "%E0%A4%A");
+});
+
+test("service names stay in step with their artwork and name no treatment", () => {
+  const list = readFileSync("src/ui.jsx", "utf8").match(
+    /export const examples = \[([\s\S]*?)\n\];/,
+  )[1];
+  const drawn = [...list.matchAll(/\["([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(drawn, services);
+  // Offers already on the ledger depend on these positions.
+  assert.deepEqual(services.slice(0, 3), [
+    "Driving lessons",
+    "Salon visits",
+    "Tutoring sessions",
+  ]);
+  assert.doesNotMatch(services.join(), /physio|dent|therap|clinic|medic/i);
 });

@@ -8,6 +8,10 @@ main {
 .quiet {
   color: #705970;
 }
+.ending {
+  border-top: 1px solid #35133730;
+  padding-top: 16px;
+}
 .practice {
   width: 88%;
   max-width: 1230px;

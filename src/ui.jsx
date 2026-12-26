@@ -2,9 +2,13 @@
 import React from "react";
 import { Anchor, Badge, Group, Text, ThemeIcon, Title } from "@mantine/core";
 import {
+  IconBarbell,
   IconBook,
+  IconCalendar,
   IconCar,
   IconCheck,
+  IconHome,
+  IconMusic,
   IconReceiptRefund,
   IconScissors,
 } from "@tabler/icons-react";
@@ -23,6 +27,10 @@ export const examples = [
   ["Driving lessons", IconCar],
   ["Salon visits", IconScissors],
   ["Tutoring sessions", IconBook],
+  ["Appointments", IconCalendar],
+  ["Training sessions", IconBarbell],
+  ["Music lessons", IconMusic],
+  ["Cleaning visits", IconHome],
 ];
 export const txLink = (hash) =>
   "https://horizon-testnet.stellar.org/transactions/" + hash;
@@ -87,7 +95,7 @@ export function Pass({ service, punches, price = "2" }) {
     <div className="paper">
       <div className="ticket">
         <Group justify="space-between" p="lg">
-          <b>Unspent pass</b>
+          <b>Protected purchase</b>
           <Icon size={26} aria-hidden="true" />
         </Group>
         <svg viewBox="0 0 370 155" className="wave" aria-hidden="true">

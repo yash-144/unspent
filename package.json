@@ -16,6 +16,7 @@
     "test:practice": "node test/practice-browser.cjs",
     "test:checkout": "node test/checkout-browser.cjs",
     "test:customers": "node test/customers-live.mjs",
+    "test:ending": "node test/ending-live.mjs",
     "test:package": "node test/package-live.mjs",
     "test:ticket": "node test/ticket-live.mjs"
   },

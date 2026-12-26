@@ -18,15 +18,40 @@ import { closing, deposit, limits, services, total } from "./protocol.mjs";
 import { short } from "../recovery/ledger.mjs";
 import { Share } from "./share.jsx";
 
-export function Welcome({ busy, onPractice, onConnect }) {
+// Everyday packages to preview. Each uses the same offer and the same rules.
+const situations = [
+  { label: "Driving", service: 0, visits: 10, price: 400000000n },
+  { label: "Clinic", service: 3, visits: 8, price: 600000000n },
+  { label: "Salon", service: 1, visits: 6, price: 250000000n },
+  { label: "Tutoring", service: 2, visits: 12, price: 300000000n },
+];
+export function Welcome({ busy, onPractice, onConnect, onPreview }) {
+  const [chosen, setChosen] = useState("Driving");
+  useEffect(
+    () => onPreview(situations.find((s) => s.label === chosen)),
+    [chosen],
+  );
   return (
     <>
-      <h1>Prepay for three. Keep what you don’t use.</h1>
+      <h1>Protect what you haven’t used.</h1>
       <Text size="lg" className="quiet">
-        The provider collects one visit at a time, and only when you both sign.
-        After the deadline you take back the rest yourself, even if the business
-        has closed.
+        Pay upfront for a package. Release one payment at each visit. Take back
+        the unused balance yourself after the agreed deadline, even if the
+        business has closed.
       </Text>
+      <Stack mt="lg" gap="xs">
+        <Text size="sm" fw={700} id="situation">
+          One payment mechanism, any prepaid service
+        </Text>
+        <SegmentedControl
+          aria-labelledby="situation"
+          radius="xl"
+          fullWidth
+          value={chosen}
+          onChange={setChosen}
+          data={situations.map((s) => s.label)}
+        />
+      </Stack>
       <Stack mt="xl">
         <Button size="lg" color={ink} disabled={!!busy} onClick={onPractice}>
           Try it with practice wallets
@@ -139,6 +164,7 @@ export function Start({
         <Stack mt="xl">
           <Select
             label="Service"
+            description="Visible on Stellar’s public ledger. Clinics should choose Appointments."
             data={services.map((label, i) => ({ label, value: String(i) }))}
             value={service}
             onChange={setService}

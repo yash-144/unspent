@@ -5,11 +5,13 @@ import { network, short, spendable } from "../recovery/ledger.mjs";
 import { stroops } from "../demo/terms.mjs";
 import { sign } from "./wallet.mjs";
 import {
+  approveEnding,
   approveRequest,
   check,
   clock,
   closing,
   deposit,
+  endPass,
   fund,
   issuer,
   mergeReserve,
@@ -18,6 +20,7 @@ import {
   parse,
   read,
   reclaimTicket,
+  refundable,
   total,
   visit,
 } from "./protocol.mjs";
@@ -111,6 +114,29 @@ export async function approveVisit(hash, id, xdr, address) {
   approveRequest(p, id, t, next(account), p.now);
   return sign(t, address);
 }
+// Either side proposes an ending. Nothing moves until the other side signs.
+async function openEnding(hash) {
+  const p = await read(hash);
+  check(p.rows && !p.merged, "This pass has already ended.");
+  return p;
+}
+export async function proposeEnding(hash, address) {
+  const p = await openEnding(hash);
+  check(
+    [p.provider, p.customer].includes(address),
+    "Only the two sides of this pass can end it.",
+  );
+  const t = endPass(p, refundable(p), next(p));
+  return { xdr: (await sign(t, address)).toXDR(), sequence: p.sequence };
+}
+export async function agreeEnding(hash, xdr, address) {
+  const p = await openEnding(hash),
+    t = parse(xdr);
+  approveEnding(p, t, address);
+  // The provider must still exist to receive the deposit.
+  await network.loadAccount(p.provider);
+  return sign(t, address);
+}
 export async function returnTicket(hash, address) {
   const p = await read(hash);
   check(
@@ -129,7 +155,11 @@ export async function returnTicket(hash, address) {
 export async function returnReserve(hash) {
   const p = await read(hash);
   check(
-    p.version >= 2 && !p.merged && p.now >= p.cutoff && p.ledger > p.maxLedger,
+    p.version >= 2 &&
+      !p.merged &&
+      !p.spent &&
+      p.now >= p.cutoff &&
+      p.ledger > p.maxLedger,
     "Refresh after expiry.",
   );
   // A missing destination would consume the authorization.

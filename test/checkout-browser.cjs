@@ -145,7 +145,7 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
     );
     // Competing provider request built at the same sequence as the paid visit.
     const paid = TransactionBuilder.fromXDR(
-      req.split("~")[1],
+      (await import("../checkout/link.mjs")).unpack(req.split("#")[1]).raw,
       Networks.TESTNET,
     );
     const competing = visit(pack, pack.rows[1].id, paid.sequence);

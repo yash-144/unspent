@@ -11,10 +11,16 @@ import {
 } from "@stellar/stellar-sdk";
 import { network, xlm } from "../recovery/ledger.mjs";
 import { stroops } from "../demo/terms.mjs";
+// The position of each name is recorded in offers. Only add to the end.
 export const services = [
   "Driving lessons",
   "Salon visits",
   "Tutoring sessions",
+  // Neutral on purpose. The memo is public, so clinics never name a treatment.
+  "Appointments",
+  "Training sessions",
+  "Music lessons",
+  "Cleaning visits",
 ];
 // Each visit is its own balance, so the count is bounded by the reserve the
 // customer can reasonably lock and by one readable recovery transaction.
@@ -48,6 +54,7 @@ const native = Asset.native(),
   net = Networks.TESTNET;
 export const parse = (x) => B.fromXDR(x, net),
   digest = (t) => t.hash().toString("hex");
+export const next = (a) => String(BigInt(a.sequence) + 1n);
 export function check(ok, message = "Unexpected transaction. Nothing signed.") {
   if (!ok) throw Error(message);
 }
@@ -199,8 +206,9 @@ export function verifyJoint(p, a) {
   const live = a.signers.filter((s) => s.weight > 0);
   check(
     a.id === p.joint &&
-      live.length === (p.version === 1 ? 2 : 3) &&
+      live.length === (p.version === 1 || p.spent ? 2 : 3) &&
       (p.version === 1 ||
+        p.spent ||
         live.some(
           (s) =>
             s.weight === 2 &&
@@ -242,6 +250,54 @@ export function visit(p, id, seq) {
     }),
   ]);
 }
+// Both people can end a pass before its deadline. In one transaction the
+// customer gets every listed unpaid visit back and the provider gets the
+// deposit. With no visits left it only returns the deposit.
+export function endPass(p, ids, seq) {
+  check(p.version >= 4, "This offer was made before early endings.");
+  return build(p.joint, seq, ids.length ? p.cutoff - 1 : 0, [
+    ...ids.map((balanceId) =>
+      O.claimClaimableBalance({ source: p.joint, balanceId }),
+    ),
+    ...(ids.length
+      ? [
+          O.payment({
+            source: p.joint,
+            destination: p.customer,
+            amount: xlm(p.price * BigInt(ids.length)),
+            asset: native,
+          }),
+        ]
+      : []),
+    O.accountMerge({ source: p.joint, destination: p.provider }),
+  ]);
+}
+// The visits an ending must return right now. After the deadline the customer
+// claims alone, so only the deposit is left to agree on.
+export const refundable = (p) =>
+  p.now < p.cutoff
+    ? (p.rows ?? []).filter((r) => r.state === "Reserved").map((r) => r.id)
+    : [];
+export const isEnding = (t) => t.operations.at(-1)?.type === "accountMerge";
+// Whoever proposed the ending has signed it. Returns "provider" or "customer".
+export function proposer(p, t) {
+  check(t.signatures.length === 1, "Expected one signature on this request.");
+  for (const role of ["provider", "customer"])
+    try {
+      signature(t, p[role]);
+      return role;
+    } catch {}
+  throw Error("Missing or invalid wallet signature.");
+}
+export function approveEnding(p, t, address) {
+  check(
+    !p.merged &&
+      p.rows &&
+      digest(t) === digest(endPass(p, refundable(p), next(p))),
+    "This proposal expired, changed or was overtaken by a payment.",
+  );
+  check(p[proposer(p, t)] !== address, "The other side has to agree to this.");
+}
 export function signature(t, address) {
   const k = Keypair.fromPublicKey(address);
   const sig = t.signatures.find(
@@ -265,7 +321,6 @@ export function attach(t, signed, address) {
   t.addDecoratedSignature(signature(signed, address));
   return t;
 }
-export const next = (a) => String(BigInt(a.sequence) + 1n);
 export async function clock() {
   const {
     records: [r],
@@ -282,22 +337,47 @@ export function settled(record) {
   const t = parse(record.envelope_xdr);
   return t.innerTransaction ?? t;
 }
-async function closure(p) {
-  const h = digest(mergeReserve(p));
+// Reads the transaction that closed the joint account, however it was closed.
+async function closure(p, h) {
+  let r;
   try {
-    const r = await network.transactions().transaction(h).call();
-    if (!r.successful || digest(settled(r)) !== h) return null;
-    // Read what arrived. Fees depend on the check-ins and on who paid them.
-    const { records } = await network.effects().forTransaction(h).call();
-    const credit = records.find(
-      (e) => e.type === "account_credited" && e.account === p.provider,
-    );
-    check(credit, "Missing reserve receipt.");
-    return { merged: h, returned: stroops(credit.amount) };
+    r = await network.transactions().transaction(h).call();
   } catch (e) {
     if (e.response?.status === 404) return null;
     throw e;
   }
+  if (digest(settled(r)) !== h) return null;
+  // The setup authorization works once, even when it fails.
+  if (!r.successful) return { spent: h };
+  // Read what arrived. Fees depend on the check-ins and on who paid them.
+  const { records } = await network
+    .effects()
+    .forTransaction(h)
+    .limit(200)
+    .call();
+  const credit = records.find(
+    (e) => e.type === "account_credited" && e.account === p.provider,
+  );
+  check(credit, "Missing reserve receipt.");
+  return { merged: h, returned: stroops(credit.amount) };
+}
+const claims = (t) =>
+  t.operations
+    .filter((o) => o.type === "claimClaimableBalance")
+    .map((o) => o.balanceId);
+export const endedBy = (p, t) =>
+  p.version >= 4 && digest(t) === digest(endPass(p, claims(t), t.sequence));
+// With every visit already paid, an early ending claims no balance. Look for
+// it among the joint account's own transactions.
+async function findEnding(p) {
+  const { records } = await network
+    .transactions()
+    .forAccount(p.joint)
+    .order("desc")
+    .limit(200)
+    .call();
+  const r = records.find((r) => r.successful && endedBy(p, settled(r)));
+  return r && digest(settled(r));
 }
 // Confirmed Stellar transactions never change, so remember the ones that
 // settled a balance. A page left open for days then asks only what is new.
@@ -342,6 +422,31 @@ async function findClaim(id) {
     throw e;
   }
 }
+async function readJoint(p) {
+  let account;
+  try {
+    account = await network.loadAccount(p.joint);
+    verifyJoint(p, account);
+    p.sequence = account.sequence;
+    return;
+  } catch (e) {
+    // Only a missing or changed account can mean closure. Report outages as is.
+    const status = e.response?.status;
+    if (p.version < 2 || (e.response && status !== 404)) throw e;
+    let closed = await closure(p, digest(mergeReserve(p)));
+    if (closed?.spent && account) {
+      // The return ran once and failed, for example because the provider had
+      // closed their account. Both people still control the joint account.
+      verifyJoint({ ...p, spent: true }, account);
+      p.sequence = account.sequence;
+    } else if (!closed?.merged && p.version >= 4) {
+      const ending = await findEnding(p);
+      closed = ending && (await closure(p, ending));
+    }
+    if (!closed) throw e;
+    Object.assign(p, closed);
+  }
+}
 export async function read(hash) {
   check(/^[0-9a-f]{64}$/.test(hash), "Invalid offer link.");
   const r = await network.transactions().transaction(hash).call(),
@@ -360,16 +465,7 @@ export async function read(hash) {
       "Unexpected cleanup window.",
     );
   }
-  try {
-    verifyJoint(p, await network.loadAccount(p.joint));
-  } catch (e) {
-    // Only a missing or changed account can mean closure. Report outages as is.
-    const status = e.response?.status;
-    if (p.version < 2 || (e.response && status !== 404)) throw e;
-    const closed = await closure(p);
-    if (!closed) throw e;
-    Object.assign(p, closed);
-  }
+  await readJoint(p);
   const funding = await consumed(p.ticket);
   if (
     funding &&
@@ -397,7 +493,13 @@ export async function read(hash) {
         );
       return {
         id,
-        state: paid ? "Paid" : recovered ? "Recovered" : "Needs review",
+        state: paid
+          ? "Paid"
+          : recovered
+            ? "Recovered"
+            : endedBy(p, tx)
+              ? "Refunded"
+              : "Needs review",
         hash: digest(tx),
       };
     }),
