@@ -5,7 +5,7 @@ const host = "127.0.0.1:4173";
 const files = new Map([["/", "index.html"]]);
 for (const file of await readdir("dist/assets"))
   files.set("/assets/" + file, "assets/" + file);
-const types = { html: "text/html", js: "text/javascript", css: "text/css" };
+const types = { html: "text/html", js: "text/javascript", css: "text/css", svg: "image/svg+xml" };
 let state = { stage: "idle" },
   busy = false;
 createServer(async (req, res) => {
