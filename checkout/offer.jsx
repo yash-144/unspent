@@ -12,7 +12,7 @@ import { Facts, Receipt, ink } from "../src/ui.jsx";
 import { short, xlm } from "../recovery/ledger.mjs";
 import { needed } from "./actions.mjs";
 import { Share } from "./share.jsx";
-import { parse, total } from "./protocol.mjs";
+import { deposit, parse, total } from "./protocol.mjs";
 
 const time = (t) => new Date(t * 1000).toUTCString().slice(5, 25) + " UTC";
 const two = (n) => String(n).padStart(2, "0");
@@ -282,7 +282,11 @@ function Approve({ p, act, blocked, raw, lab, onSwitch, onDecline }) {
         </Button>
         <Text size="sm" className="quiet">
           Leaving it unpaid only closes this screen. The link works until the
-          deadline or the provider’s next transaction.
+          deadline{" "}
+          {p.version < 4
+            ? "or the provider’s next transaction"
+            : "or until another visit on this pass is paid"}
+          .
         </Text>
       </>
     );
@@ -324,7 +328,7 @@ function Returns({ p, role, act, blocked }) {
     <>
       {p.merged ? (
         <Alert color="teal" title="Account closed">
-          {xlm(25010000n - p.mergeFee)} XLM returned to the provider.{" "}
+          {xlm(p.returned)} XLM returned to the provider.{" "}
           <Receipt hash={p.merged} />
         </Alert>
       ) : ready ? (
@@ -339,7 +343,8 @@ function Returns({ p, role, act, blocked }) {
         </Button>
       ) : (
         <Text className="quiet">
-          Your 2.501 XLM deposit can be returned once recovery opens.
+          Your {deposit(p.version)} XLM deposit can be returned once recovery
+          opens.
         </Text>
       )}
       {p.reclaimed ? (

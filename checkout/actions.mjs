@@ -2,13 +2,16 @@
 // and rechecks eligibility, so a stale screen cannot authorize a transaction.
 import { Keypair } from "@stellar/stellar-sdk";
 import { network, short, spendable } from "../recovery/ledger.mjs";
+import { stroops } from "../demo/terms.mjs";
 import { sign } from "./wallet.mjs";
 import {
   approveRequest,
   check,
   clock,
   closing,
+  deposit,
   fund,
+  issuer,
   mergeReserve,
   next,
   offer,
@@ -33,9 +36,15 @@ export async function createOffer({
 }) {
   const account = await network.loadAccount(address),
     { now, reserve, ledger } = await clock();
+  // Deposit, two reserves for the ticket, the ticket itself and the fee.
+  const cost = stroops(deposit() + "0000") + 2n * reserve + 1n + 5000n;
   check(
-    reserve === 5000000n && spendable(account, reserve) >= 35015001n,
-    "Check the base reserve and available XLM.",
+    reserve === 5000000n,
+    "The network reserve changed. Not supported yet.",
+  );
+  check(
+    spendable(account, reserve) >= cost,
+    `This wallet needs ${short(cost)} XLM available to create an offer.`,
   );
   const joint = Keypair.random();
   const t = offer(
@@ -82,14 +91,16 @@ async function openVisit(hash, id) {
       p.rows?.some((r) => r.id === id && r.state === "Reserved"),
     "Visit unavailable.",
   );
-  return { p, account: await network.loadAccount(p.provider) };
+  return { p, account: await network.loadAccount(issuer(p)) };
 }
 export async function requestVisit(hash, id, address) {
   const { p, account } = await openVisit(hash, id);
   check(p.provider === address, "Only the provider can request a visit.");
   check(
     spendable(account, p.reserve) >= 2000n,
-    "Provider needs spendable XLM for the fee.",
+    p.version < 4
+      ? "Provider needs spendable XLM for the fee."
+      : "The joint account can no longer cover the check-in fee.",
   );
   return (await sign(visit(p, id, next(account)), address)).toXDR();
 }

@@ -27,6 +27,14 @@ export const limits = {
 const cent = 100000n;
 // Offers before version 3 were always three visits of 2 XLM.
 const classic = { visits: 3, price: 20000000n };
+// Format 4 check-ins are issued by the joint account, which pays their fees.
+// The deposit covers its 2.5 XLM reserve plus every fee at the limit.
+const latest = 4;
+export const deposit = (version = latest) =>
+  ({ 1: "2", 2: "2.501", 3: "2.501" })[version] ?? "2.505";
+// The account whose next sequence number a check-in uses. With the joint
+// account, a provider's other customers and payments cannot void a request.
+export const issuer = (p) => (p.version < 4 ? p.provider : p.joint);
 export const total = (p) => p.price * BigInt(p.visits);
 // How long a new offer can be funded. Short tests keep the original rule.
 export function closing(now, duration) {
@@ -79,7 +87,7 @@ export function reclaimTicket(p, seq) {
 }
 export function offer(p, seq) {
   const { provider, customer, joint, service, cutoff, maxLedger } = p;
-  const version = p.version ?? 3,
+  const version = p.version ?? latest,
     modern = version !== 1;
   const before = C.predicateBeforeAbsoluteTime(String(p.closes));
   check(
@@ -98,7 +106,7 @@ export function offer(p, seq) {
       p.closes > 0 &&
       p.closes <= cutoff - 60,
   );
-  if (version === 3)
+  if (version >= 3)
     check(
       Number.isInteger(p.visits) &&
         p.visits >= 1 &&
@@ -121,7 +129,7 @@ export function offer(p, seq) {
     [
       O.createAccount({
         destination: joint,
-        startingBalance: modern ? "2.501" : "2",
+        startingBalance: deposit(version),
       }),
       O.setOptions({
         source: joint,
@@ -151,8 +159,8 @@ export function offer(p, seq) {
           : [new C(customer)],
       }),
     ],
-    version === 3
-      ? `U3/${service}/${cutoff}/${p.visits}/${xlm(p.price).slice(0, -5)}`
+    version >= 3
+      ? `U${version}/${service}/${cutoff}/${p.visits}/${xlm(p.price).slice(0, -5)}`
       : `Unspent${version}/${service}/${cutoff}`,
     modern ? maxLedger : undefined,
   );
@@ -161,7 +169,7 @@ export function terms(t) {
   const [prefix, service, cutoff, visits, price] = String(t.memo.value).split(
     "/",
   );
-  const version = { Unspent1: 1, Unspent2: 2, U3: 3 }[prefix];
+  const version = { Unspent1: 1, Unspent2: 2, U3: 3, U4: 4 }[prefix];
   check(
     version && (version < 3 || /^\d{1,4}\.\d\d$/.test(price)),
     "Offer terms do not match.",
@@ -169,7 +177,7 @@ export function terms(t) {
   const index = version === 1 ? 3 : 4;
   const p = {
     version,
-    ...(version === 3
+    ...(version >= 3
       ? { visits: Number(visits), price: stroops(price + "00000") }
       : classic),
     closes: Number(t.timeBounds?.maxTime),
@@ -224,7 +232,7 @@ export function fund(p, seq) {
   ]);
 }
 export function visit(p, id, seq) {
-  return build(p.provider, seq, p.cutoff - 1, [
+  return build(issuer(p), seq, p.cutoff - 1, [
     O.claimClaimableBalance({ source: p.joint, balanceId: id }),
     O.payment({
       source: p.joint,
@@ -279,11 +287,13 @@ async function closure(p) {
   try {
     const r = await network.transactions().transaction(h).call();
     if (!r.successful || digest(settled(r)) !== h) return null;
-    // A sponsored fee never comes out of the provider's returned deposit.
-    return {
-      merged: h,
-      mergeFee: r.fee_account === p.joint ? BigInt(r.fee_charged) : 0n,
-    };
+    // Read what arrived. Fees depend on the check-ins and on who paid them.
+    const { records } = await network.effects().forTransaction(h).call();
+    const credit = records.find(
+      (e) => e.type === "account_credited" && e.account === p.provider,
+    );
+    check(credit, "Missing reserve receipt.");
+    return { merged: h, returned: stroops(credit.amount) };
   } catch (e) {
     if (e.response?.status === 404) return null;
     throw e;

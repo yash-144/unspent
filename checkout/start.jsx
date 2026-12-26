@@ -14,7 +14,7 @@ import {
 } from "@mantine/core";
 import { StrKey } from "@stellar/stellar-sdk";
 import { Facts, ink } from "../src/ui.jsx";
-import { closing, limits, services, total } from "./protocol.mjs";
+import { closing, deposit, limits, services, total } from "./protocol.mjs";
 import { short } from "../recovery/ledger.mjs";
 import { Share } from "./share.jsx";
 
@@ -250,15 +250,15 @@ export function Start({
               <Accordion.Panel>
                 <Facts
                   rows={[
-                    ["Joint account deposit", "2.501 XLM"],
+                    ["Joint account deposit", deposit() + " XLM"],
                     ["Ticket reserve", "1 XLM"],
                     ["Setup fee, at most", "0.0005 XLM"],
-                    ["Each check-in, at most", "0.0002 XLM"],
+                    ["Each check-in, from the deposit", "up to 0.0002 XLM"],
                   ]}
                 />
                 <Text size="sm">
                   You can take the deposit back once recovery opens, even if
-                  nobody buys, less a network fee. With a long deadline it stays
+                  nobody buys, less network fees. With a long deadline it stays
                   locked until then. The ticket reserve is released when the
                   customer funds the pass, or when you reclaim an unsold offer.
                 </Text>

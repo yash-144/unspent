@@ -158,7 +158,7 @@ for (const [hash, p, sponsor] of [
   // The amount shown to the provider equals the amount that arrived.
   assert.equal(
     spendable(await load(provider), reserve) - before,
-    25010000n - closed.mergeFee,
+    closed.returned,
   );
 }
 assert.ok((await read(misused)).externalTicket);

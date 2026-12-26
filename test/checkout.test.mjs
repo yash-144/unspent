@@ -23,6 +23,8 @@ import {
   verifyJoint,
   signature,
   settled,
+  deposit,
+  issuer,
   closing,
   limits,
   total,
@@ -217,13 +219,13 @@ test("reject a request at another price and misspelled terms", () => {
       .build();
   // Only one spelling of the same terms is accepted.
   for (const memo of [
-    `U3/1/${cutoff}/10/40.5`,
-    `U3/1/${cutoff}/010/40.50`,
-    `U3/1/${cutoff}/10/040.50`,
-    `U3/1/${cutoff + 1}/10/40.50`,
-    `U3/1/${cutoff}/21/40.50`,
-    `U3/1/${cutoff}`,
-    `U4/1/${cutoff}/10/40.50`,
+    `U4/1/${cutoff}/10/40.5`,
+    `U4/1/${cutoff}/010/40.50`,
+    `U4/1/${cutoff}/10/040.50`,
+    `U4/1/${cutoff + 1}/10/40.50`,
+    `U4/1/${cutoff}/21/40.50`,
+    `U4/1/${cutoff}`,
+    `U5/1/${cutoff}/10/40.50`,
   ])
     assert.throws(() => terms(rewrite(memo)), undefined, memo);
 });
@@ -231,4 +233,35 @@ test("long offers stop taking money within a day, short tests a minute early", (
   assert.equal(closing(1000, 240), 1180);
   assert.equal(closing(1000, 86400), 1000 + 43200);
   assert.equal(closing(1000, 30 * 86400), 1000 + 86400);
+});
+
+test("a check-in depends on its own pass, never on the provider's other work", () => {
+  const read = terms(parse(custom().toXDR()));
+  assert.equal(read.version, 4);
+  assert.equal(issuer(read), read.joint);
+  const first = fund(read, "20").getClaimableBalanceId(1),
+    request = visit(read, first, "101");
+  assert.equal(request.source, read.joint);
+  // Both signatures are still required and the payee is still the provider.
+  assert.equal(request.operations[1].destination, read.provider);
+  assert.throws(() => approveRequest(read, first, request, "101", 1));
+});
+test("the deposit covers every fee and the return survives every visit", () => {
+  const read = terms(
+    parse(custom({ visits: limits.visits, price: limits.minPrice }).toXDR()),
+  );
+  const spare = stroops(deposit() + "0000") - 25000000n;
+  assert.ok(spare >= BigInt(limits.visits) * 2000n + 1000n);
+  // Joint sequences start at creation ledger << 32, before maxLedger.
+  const start = BigInt(read.maxLedger - 1) << 32n,
+    merge = mergeReserve(read);
+  assert.ok(start + BigInt(limits.visits) < BigInt(merge.sequence));
+  assert.equal(String(merge.minAccountSequence), "1");
+});
+test("offers made in earlier formats keep their original check-ins", () => {
+  const old = terms(parse(custom({ version: 3 }).toXDR()));
+  assert.equal(old.version, 3);
+  assert.equal(deposit(3), "2.501");
+  assert.equal(issuer(old), old.provider);
+  assert.equal(visit(old, p.ticket, "9").source, old.provider);
 });

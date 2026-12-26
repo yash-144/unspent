@@ -105,6 +105,15 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
     // The provider's open page polls Stellar and notices the funding.
     await click(a, "Request check-in 1");
     const req = await a.getByLabel("Signed visit link").inputValue();
+    // The provider does something else before the customer answers.
+    const { Asset, Operation } = await import("@stellar/stellar-sdk");
+    await send("unrelated provider payment", m, [
+      Operation.payment({
+        destination: c.publicKey(),
+        asset: Asset.native(),
+        amount: "1",
+      }),
+    ]);
     await b.goto(req);
     await click(b, "Leave unpaid");
     // Declining reloads the pass without the request.

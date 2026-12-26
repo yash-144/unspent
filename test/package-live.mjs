@@ -8,6 +8,7 @@ import {
   clock,
   closing,
   fund,
+  issuer,
   next,
   offer,
   read,
@@ -19,6 +20,7 @@ const provider = Keypair.random(),
   learner = Keypair.random(),
   other = Keypair.random();
 const load = (k) => network.loadAccount(k.publicKey());
+const nextVisit = async (p) => next(await network.loadAccount(issuer(p)));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function send(label, t, ...signers) {
   t.sign(...signers);
@@ -62,7 +64,7 @@ async function sell(label, customer, { visits, price, duration }) {
     joint,
   );
   const p = await read(hash);
-  assert.equal(p.version, 3);
+  assert.equal(p.version, 4);
   assert.equal(p.visits, visits);
   assert.equal(p.price, price);
   await send(label + " funding", fund(p, next(await load(customer))), customer);
@@ -72,12 +74,7 @@ async function sell(label, customer, { visits, price, duration }) {
   return { hash, p: funded };
 }
 const pay = async (label, p, i, customer) =>
-  send(
-    label,
-    visit(p, p.rows[i].id, next(await load(provider))),
-    provider,
-    customer,
-  );
+  send(label, visit(p, p.rows[i].id, await nextVisit(p)), provider, customer);
 const states = async (hash) => (await read(hash)).rows.map((r) => r.state);
 
 await Promise.all([provider, learner, other].map(friendbot));
@@ -111,8 +108,8 @@ await rejected(
 );
 await rejected(
   "provider collects alone",
-  visit(month.p, month.p.rows[1].id, next(await load(provider))),
-  "op_bad_auth",
+  visit(month.p, month.p.rows[1].id, await nextVisit(month.p)),
+  "tx_bad_auth",
   provider,
 );
 
