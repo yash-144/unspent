@@ -13,8 +13,8 @@ The transactions are real Testnet operations, but one person holds both keys. It
 Run `npm ci` once. In separate terminals start `npm run checkout` and `npm run recovery`. Checkout also serves recovery at `/recovery/`. The second server shows that recovery runs on its own. Both profiles need access to the same local machine. Open [checkout](http://127.0.0.1:4175) in each. Choose Testnet in Varial before connecting.
 
 1. **Customer** — choose **Connect Varial**, then **I’m the customer**. Copy the **Wallet address** and send it to the provider.
-2. **Provider** — connect and keep **I provide the service** selected. Choose a service, paste the address into **Customer Testnet address** and review **What you set aside**. Choose **Sign offer**, then **Copy offer link**. The default window lasts ten minutes from setup. Use three minutes only for a quick test.
-3. **Customer** — open the link, choose **Connect Varial** if asked and verify both addresses under **Addresses and deadline** with the provider. Check the cutoff in UTC there. Choose **Lock 6 XLM** and review the wallet request. Funding closes a minute before recovery.
+2. **Provider** — connect and keep **I provide the service** selected. Choose a service, paste the address into **Customer Testnet address** and review **What you set aside**. Choose **Sign offer**, then **Copy offer link**. Set the visits, price and time until recovery opens. The default is 30 days. Choose ten minutes to follow this walkthrough to the end.
+3. **Customer** — open the link, choose **Connect Varial** if asked and verify both addresses under **Addresses and deadline** with the provider. Check the cutoff in UTC there. Choose **Lock 6 XLM** and review the wallet request. The button shows your package total. The page states when funding closes.
 4. **Provider** — the open page rereads Stellar every ten seconds and shows when funding confirms. At the meeting, before providing service, choose **Request check-in 1**, sign and send the signed visit link. Keep the link private. Make one request at a time.
 5. **Customer** — open the request and check the visit. Choose **Leave unpaid** if you are not ready. This closes the request locally. The same link can still be reopened. **Pay 2 XLM now** immediately releases this visit. Only unpaid visits remain recoverable. The provider must see this specific visit marked **Paid** and can check its receipt before starting. If the provider fails to deliver after payment, Unspent cannot reverse it.
 6. **Customer** — close checkout. After expiry, open [recovery](http://127.0.0.1:4174), choose **Use Varial** with the same wallet and compare the IDs. Select the two remaining balances, choose **Review claim** and then **Review in Varial**. After confirmation, reload the original offer in either profile to see one paid and two recovered visits.
@@ -22,7 +22,30 @@ Run `npm ci` once. In separate terminals start `npm run checkout` and `npm run r
 
 The tab remembers the connected public address, so a reload does not require connecting again. Each signature rechecks the selected wallet.
 
+## Package terms
+
+The provider chooses these when creating an offer.
+
+| Term | Range |
+| --- | --- |
+| Visits | 1 to 20 |
+| Price per visit | 0.10 to 9999.99 test XLM |
+| Recovery opens after | 1 to 180 days, or 3, 4 or 10 minutes for a quick test |
+| Offer open for funding | Up to 24 hours, or half the deadline if that is shorter. Quick tests close a minute before recovery. |
+
+The offer transaction records them in its public memo. `U3/0/1801000000/10/40.50` means format 3, driving lessons, the deadline in Unix time, ten visits at 40.50 XLM. The page rebuilds the entire offer from those terms and compares hashes, so a changed price, count or date is rejected before anyone signs. The ledger then holds one balance per visit, each with that price and deadline.
+
+- The customer temporarily needs 1 XLM of network reserve per visit on top of the price. A ten-visit pass at 40.50 XLM needs 415.0011 XLM available and returns 10 XLM of that as visits are paid or recovered.
+- An unsold offer releases the provider's ticket reserve once funding closes. The 2.501 XLM deposit stays locked until the deadline, because the ledger only authorized its return after that date.
+- The browser that created an offer lists it on the home page. Only public terms are stored. Clearing site data removes the list, so save the link too.
+- Stellar resets Testnet two to four times a year. A long package can disappear with it.
+
+`npm run test:package` runs this on Testnet. Recorded run on December 26, 2026 UTC · [30-day offer, ten lessons at 40.50 XLM](https://horizon-testnet.stellar.org/transactions/b61522d55c5e238316e023a31b6a8fa760c2e7a81e2b42007757ee1bc12ed8fa) · [funding](https://horizon-testnet.stellar.org/transactions/90ec3d4bc6e2fe5cfd610af41d24c9a8a1a74bf595f83de8fad9f045f257ea53) · [first lesson paid](https://horizon-testnet.stellar.org/transactions/1d5b0d1a2bdfbab0f7e7a84f2d770bc45a57647bfd3db204de9236e973886bff). Stellar refused an early customer claim and a provider-only claim on that package. A 30-day recovery has not been observed. The same rule was exercised with a [20-visit package](https://horizon-testnet.stellar.org/transactions/102f5274d2990cbcaa29bd2455b51efad67f4b408ddf6985d95554901ac5eb4c) and a 100-second deadline, where the customer recovered all 19 unused visits in one transaction.
+
 ## Where the money goes
+
+Amounts below are for the default package of three visits at 2 XLM.
+
 
 | Stage | Test XLM committed | Maximum network fee |
 | --- | --- | --- |

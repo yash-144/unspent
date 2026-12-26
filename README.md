@@ -2,7 +2,7 @@
 
 **What happens to your prepaid lessons if the school closes after the first one?**
 
-Unspent lets customers fund services individually inside one prepaid package. At check-in, both parties approve one payment. The provider waits for confirmation before starting. A paid visit cannot be reclaimed if the service falls through. After the agreed deadline, the customer can reclaim unused amounts without the provider's signature.
+Unspent lets customers fund services individually inside one prepaid package. The provider sets the price, the number of visits and the deadline. At check-in, both parties approve one payment. The provider waits for confirmation before starting. A paid visit cannot be reclaimed if the service falls through. After the agreed deadline, the customer can reclaim unused amounts without the provider's signature.
 
 [Watch the demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Captions](media/unspent.srt) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
 
@@ -37,7 +37,7 @@ npm run checkout
 Open [127.0.0.1:4175](http://127.0.0.1:4175). This one command also serves the recovery page at `/recovery/`.
 
 1. Choose **Try it with practice wallets**. Friendbot funds two disposable accounts, a provider and a customer.
-2. As the provider, choose **Sign offer**. The customer address is filled in and recovery opens in four minutes by default.
+2. As the provider, choose **Sign offer**. The customer address is filled in. The default is three visits at 2 XLM, with recovery after four minutes. Set your own visits and price first if you like, and the amounts below change to match.
 3. Choose **Continue as customer**, then **Lock 6 XLM**.
 4. Choose **Continue as provider**, **Request check-in 1**, **Continue as customer** and **Pay 2 XLM now**.
 5. Stay on the customer side until the countdown ends and the page reads **4 XLM to take back**. Choose **Recover unused visits**, tick both balances, then choose **Review claim** and **Sign with practice wallet**.
@@ -105,6 +105,7 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 | `npm test` | Offline signer, offer, payment, deadline, reserve and recovery tests |
 | `node checkout/verify.mjs` | Read-only verification of 18 receipts from the film, the earlier Varial run and an unused offer |
 | `npm run test:practice` | Walks the practice checkout as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
+| `npm run test:package` | Live Testnet checks of a 30-day package and a 20-visit package. About two minutes. |
 | `npm run test:ticket` | Live Testnet [attack tests on the one-use ticket](docs/checkout.md#attack-the-ticket-on-testnet) |
 | `npm run test:checkout` | Two disposable signers with simulated extension messages. Requires Chrome and the [two local servers](docs/checkout.md) |
 | `npm run build` | Build the React guide |
@@ -119,7 +120,7 @@ Anyone prepaying a provider for a series of services, including driving lessons,
 
 ## Boundaries and next steps
 
-This is a local hackathon prototype. In practice checkout, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
+This is a local hackathon prototype. Packages are priced in test XLM only. Stellar [resets Testnet](https://developers.stellar.org/docs/networks) a few times a year, so a package with a long deadline can be wiped before it ends. An unsold offer keeps the provider’s 2.501 XLM deposit locked until its deadline. In practice checkout, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
 
 [Product](docs/product.md) · [Mantine UX specification](docs/interface.md) · [System design and trust boundaries](docs/engineering.md) · [Phased delivery and test gates](docs/delivery.md) · [MIT license](LICENSE)
 
