@@ -1,516 +1,277 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  MantineProvider,
-  Button,
-  Stack,
-  Paper,
-  Group,
-  Badge,
   Alert,
+  Button,
+  Group,
+  Loader,
+  MantineProvider,
+  SegmentedControl,
+  Stack,
   Text,
-  Title,
-  TextInput,
-  Select,
-  Anchor,
-  CopyButton,
-  Divider,
 } from "@mantine/core";
+import { IconRefresh } from "@tabler/icons-react";
 import "@mantine/core/styles.css";
-import "../recovery/style.css";
+import { Header, Pass, Receipt, theme } from "../src/ui.jsx";
 import "./style.css";
-import { Keypair } from "@stellar/stellar-sdk";
-import { connect, sign } from "./wallet.mjs";
+import { network } from "../recovery/ledger.mjs";
 import {
-  services,
-  mergeReserve,
-  reclaimTicket,
-  offer,
-  read,
-  clock,
-  check,
-  approveRequest,
-  parse,
-  digest,
-  visit,
-  fund,
-  next,
-} from "./protocol.mjs";
-import { network, spendable, xlm } from "../recovery/ledger.mjs";
-import { horizon } from "../demo/terms.mjs";
+  endPractice,
+  practice,
+  startPractice,
+  updatePractice,
+} from "../recovery/practice.mjs";
+import { connect } from "./wallet.mjs";
+import { check, digest } from "./protocol.mjs";
+import * as steps from "./actions.mjs";
+import { useOffer } from "./use-offer.mjs";
+import { Start, Welcome } from "./start.jsx";
+import { Offer, punches } from "./offer.jsx";
+
 window.addEventListener("hashchange", () => location.reload());
 const [hash, raw] = location.hash.slice(1).split("~"),
-  url = location.href.split("#")[0],
-  link = (h) => url + "#" + h;
-const receipt = (h) => (
-  <Anchor
-    target="_blank"
-    rel="noreferrer"
-    href={horizon + "/transactions/" + h}
-  >
-    Receipt ↗
-  </Anchor>
-);
-function Share({ value, label }) {
-  return (
-    <Stack gap="xs">
-      <TextInput
-        label={label}
-        readOnly
-        value={value}
-        onClick={(e) => e.target.select()}
-      />
-      <CopyButton value={value}>
-        {({ copied, copy }) => (
-          <Button variant="light" onClick={copy}>
-            {copied ? "Copied" : "Copy " + label.toLowerCase()}
-          </Button>
-        )}
-      </CopyButton>
-    </Stack>
-  );
+  home = location.href.split("#")[0],
+  offerLink = home + "#" + hash;
+// Remembers the public address in this tab. Signing rechecks the live wallet.
+const walletSlot = "unspent-wallet";
+
+function explain(e) {
+  const code = e.response?.data?.extras?.result_codes?.transaction;
+  if (code)
+    return `Stellar rejected the transaction (${code}). Refresh to see the current state before trying again.`;
+  if (e.response?.status === 404)
+    return "Stellar has no record of this offer or account. Check the link. Testnet resets can also remove older offers.";
+  return e.message || "Couldn’t reach Stellar Testnet. Try again shortly.";
 }
 function App() {
-  const [address, A] = useState(""),
-    [p, P] = useState(null),
-    [busy, B] = useState(""),
-    [error, E] = useState(""),
-    [customer, C] = useState(""),
-    [service, S] = useState("0"),
-    [request, R] = useState(""),
-    [notice, N] = useState(""),
-    [duration, D] = useState("600"),
-    [pending, H] = useState("");
-  const provider = address && address === p?.provider,
-    buyer = address && address === p?.customer;
+  const [lab, setLab] = useState(practice),
+    [side, setSide] = useState("provider"),
+    [wallet, setWallet] = useState(
+      () => sessionStorage.getItem(walletSlot) ?? "",
+    ),
+    [busy, setBusy] = useState(""),
+    [error, setError] = useState(""),
+    [request, setRequest] = useState(null),
+    [pending, setPending] = useState("");
+  const { p, refresh, seconds } = useOffer(hash, !!busy);
+  const address = lab ? lab.keys[lab.role].publicKey() : wallet;
+  const role =
+    p && address
+      ? { [p.provider]: "provider", [p.customer]: "customer" }[address]
+      : undefined;
+
   async function work(label, fn) {
     if (busy) return;
-    B(label);
-    E("");
-    N("");
+    setBusy(label);
+    setError("");
     try {
       await fn();
     } catch (e) {
-      E(
-        e.response?.data?.extras?.result_codes?.transaction ||
-          e.message ||
-          "Check Testnet and refresh.",
-      );
+      setError(explain(e));
     } finally {
-      B("");
+      setBusy("");
     }
   }
-  async function refresh() {
-    const fresh = await read(hash);
-    P(fresh);
-    if (fresh.rows) R("");
-    return fresh;
+  // An unconfirmed submission blocks new ones until its outcome is known.
+  async function reload() {
+    if (pending) {
+      try {
+        await network.transactions().transaction(pending).call();
+        setPending("");
+      } catch (e) {
+        if (e.response?.status !== 404) throw e;
+      }
+    }
+    return refresh();
   }
   useEffect(() => {
-    if (hash) work("Reading Stellar", refresh);
+    if (hash) work("Reading the offer from Stellar", refresh);
   }, []);
+
   async function send(t) {
     const h = digest(t);
-    H(h);
-    if (!hash) localStorage.setItem("last-offer-" + address, h);
-    const result = await network.submitTransaction(t);
-    check(
-      result.successful && result.hash === h,
-      "Check the transaction receipt.",
-    );
-    H("");
-    if (!hash) location.replace(link(h));
-    else {
-      await refresh();
-      N("Confirmed on Stellar.");
-    }
-  }
-  async function create() {
-    const account = await network.loadAccount(address),
-      { now, reserve, ledger } = await clock();
-    check(
-      reserve === 5000000n && spendable(account, reserve) >= 35015001n,
-      "Check the base reserve and available XLM.",
-    );
-    const joint = Keypair.random();
-    const t = offer(
-      {
-        customer,
-        maxLedger: ledger + 12,
-        provider: address,
-        joint: joint.publicKey(),
-        service: Number(service),
-        cutoff: now + Number(duration),
-      },
-      next(account),
-    );
-    t.sign(joint);
-    await send(await sign(t, address));
-  }
-  async function cleanup(ticket) {
-    const fresh = await refresh();
-    check(fresh.version === 2);
-    const account = await network.loadAccount(fresh.provider);
-    if (ticket) {
-      check(
-        !fresh.rows &&
-          !fresh.reclaimed &&
-          !fresh.externalTicket &&
-          fresh.now >= fresh.cutoff - 60 &&
-          provider,
-      );
-      await send(await sign(reclaimTicket(fresh, next(account)), address));
-    } else {
-      check(
-        !fresh.merged &&
-          fresh.now >= fresh.cutoff &&
-          fresh.ledger > fresh.maxLedger,
-        "Refresh after expiry.",
-      );
-      await send(mergeReserve(fresh));
-    }
-  }
-  async function lock() {
-    const a = await network.loadAccount(address),
-      fresh = await refresh();
-    check(
-      fresh.version === 2 &&
-        !fresh.reclaimed &&
-        !fresh.externalTicket &&
-        !fresh.rows &&
-        fresh.customer === address &&
-        fresh.now < fresh.cutoff - 60,
-      "Offer already funded or expired.",
-    );
-    check(
-      fresh.reserve === p.reserve &&
-        spendable(a, fresh.reserve) >= 60004000n + 6n * fresh.reserve,
-      "Check reserve and spendable XLM.",
-    );
-    await send(await sign(fund(fresh, next(a)), address));
-  }
-  async function release(id) {
-    const fresh = await refresh(),
-      a = await network.loadAccount(fresh.provider);
-    check(
-      fresh.version === 2 &&
-        fresh.now < fresh.cutoff &&
-        fresh.rows.some((r) => r.id === id && r.state === "Reserved"),
-      "Visit unavailable.",
-    );
-    if (provider) {
-      check(
-        spendable(a, fresh.reserve) >= 2000n,
-        "Provider needs spendable XLM for the fee.",
-      );
-      const t = await sign(visit(fresh, id, next(a)), address);
-      R(link(hash) + "~" + t.toXDR());
-      return;
-    }
-    check(buyer && raw);
-    const t = parse(raw);
-    approveRequest(fresh, id, t, next(a), fresh.now);
-    await send(await sign(t, address));
-  }
-  let requested = "";
-  if (raw && p?.rows) {
+    setPending(h);
     try {
-      requested = parse(raw).operations[0].balanceId;
-    } catch {}
+      const result = await network.submitTransaction(t);
+      check(
+        result.successful && result.hash === h,
+        "Check the transaction receipt.",
+      );
+    } catch (e) {
+      // Result codes mean Stellar answered. Anything else may still settle.
+      if (e.response?.data?.extras?.result_codes) setPending("");
+      throw e;
+    }
+    setPending("");
+    return h;
   }
-  const btn = (text, fn, disabled = false) => (
-    <Button
-      size="md"
-      color="#351337"
-      disabled={!!busy || disabled}
-      onClick={() => work(text, fn)}
-    >
-      {text}
-    </Button>
-  );
-  const last = address && localStorage.getItem("last-offer-" + address);
+  const step = (label, build) => () =>
+    work(label, async () => {
+      await send(await build());
+      await refresh();
+    });
+  const create = (terms) =>
+    work("Creating the offer", async () => {
+      const t = await steps.createOffer({ address, ...terms });
+      localStorage.setItem("last-offer-" + address, digest(t));
+      const h = await send(t);
+      updatePractice({ offer: h });
+      location.hash = h;
+    });
+  const act = {
+    lock: step("Locking 6 XLM", () =>
+      steps.lockFunds(hash, address, p.reserve),
+    ),
+    approve: (id) =>
+      step("Paying the provider", () =>
+        steps.approveVisit(hash, id, raw, address),
+      )(),
+    close: step("Closing the joint account", () => steps.returnReserve(hash)),
+    ticket: step("Reclaiming the ticket", () =>
+      steps.returnTicket(hash, address),
+    ),
+    request: (id) =>
+      work("Signing the request", async () => {
+        const xdr = await steps.requestVisit(hash, id, address);
+        setRequest({ id, url: offerLink + "~" + xdr });
+      }),
+  };
+  function switchTo(next, url) {
+    updatePractice({ role: next });
+    if (url && url !== location.href) location.href = url;
+    else setLab(practice());
+  }
+  // Drop a request once its visit settles so the provider sees the result.
+  const open =
+    request && p?.rows?.find((r) => r.id === request.id)?.state === "Reserved"
+      ? request
+      : null;
+  const last =
+    address && !hash ? localStorage.getItem("last-offer-" + address) : null;
+
   return (
-    <MantineProvider
-      theme={{
-        primaryColor: "grape",
-        defaultRadius: "md",
-        fontFamily: "Avenir Next,system-ui,sans-serif",
-      }}
-    >
-      <main>
-        <Stack gap="lg">
+    <>
+      <Header href={home} />
+      {lab && (
+        <aside className="practice">
           <Group justify="space-between">
-            <a className="logo" href={url}>
-              Unspent
-            </a>
-            <Badge color="grape" variant="light">
-              Stellar Testnet
-            </Badge>
+            <Group gap="sm">
+              <Text fw={700}>Practice · you are the</Text>
+              <SegmentedControl
+                aria-label="Practice side"
+                radius="xl"
+                value={lab.role}
+                disabled={!!busy}
+                onChange={(next) => switchTo(next)}
+                data={[
+                  { label: "Provider", value: "provider" },
+                  { label: "Customer", value: "customer" },
+                ]}
+              />
+            </Group>
           </Group>
-          <section className="ticket">
-            <Text fw={700}>{p ? services[p.service] : "Shared checkout"}</Text>
-            <Title order={1}>
-              {p?.rows
-                ? "Your visit pass"
-                : hash
-                  ? "Review the offer"
-                  : "Three visits. Two signatures."}
-            </Title>
-            <Text>3 × 2 XLM · Claim unused visits yourself after expiry.</Text>
-          </section>
-          {address ? (
-            <Share value={address} label="Wallet address" />
+        </aside>
+      )}
+      <main className={address || hash ? "active" : undefined}>
+        {(p || !hash) && (
+          <Pass service={p?.service ?? 0} punches={punches(p)} />
+        )}
+        <section>
+          {hash ? (
+            p && (
+              <Offer
+                {...{ p, role, seconds, address, act, lab, raw }}
+                p={{ ...p, setup: hash }}
+                link={offerLink}
+                request={open}
+                blocked={!!busy || !!pending}
+                onSwitch={switchTo}
+                onConnect={() => work("Connecting", pick)}
+                onDecline={() => (location.hash = hash)}
+              />
+            )
+          ) : address ? (
+            <Start
+              key={address}
+              {...{ address, busy, last, lab }}
+              role={lab ? lab.role : side}
+              onRole={lab ? switchTo : setSide}
+              onCreate={create}
+            />
           ) : (
-            btn("Connect Varial", async () => A(await connect()))
+            <Welcome
+              busy={busy}
+              onConnect={() => work("Connecting", pick)}
+              onPractice={() =>
+                work("Funding two practice wallets", async () => {
+                  await startPractice();
+                  setLab(practice());
+                })
+              }
+            />
           )}
-          {busy && <Alert>{busy}…</Alert>}
-          {error && <Alert color="red">{error}</Alert>}
-          {notice && <Alert color="teal">{notice}</Alert>}
-          {pending && (
-            <Alert color="orange">
-              Check confirmation and reload before retrying. {receipt(pending)}
+          <Stack mt="md" role="status">
+            {busy && (
+              <Group gap="xs">
+                <Loader size="sm" />
+                <Text fw={600}>{busy}…</Text>
+              </Group>
+            )}
+            {pending && !busy && (
+              <Alert color="orange" title="Outcome unconfirmed">
+                This transaction may still settle. Refresh before trying again.{" "}
+                <Receipt hash={pending}>Check it on Stellar</Receipt>
+              </Alert>
+            )}
+          </Stack>
+          {error && (
+            <Alert mt="md" color="red" title="Check before continuing">
+              {error}
             </Alert>
           )}
-          {!hash && address && (
-            <Paper withBorder p="lg">
-              <Stack>
-                <Title order={2}>Create a provider offer</Title>
-                <Text size="sm">
-                  Customers can send their wallet address above to the provider
-                  and wait for an offer link.
-                </Text>
-                <Select
-                  label="Service"
-                  data={services.map((label, i) => ({
-                    label,
-                    value: String(i),
-                  }))}
-                  value={service}
-                  onChange={S}
-                  allowDeselect={false}
-                />
-                <TextInput
-                  label="Customer Testnet address"
-                  placeholder="G…"
-                  value={customer}
-                  onChange={(e) => C(e.target.value.trim())}
-                />
-                <Select
-                  label="Time from creation"
-                  data={[
-                    { label: "10 minutes", value: "600" },
-                    { label: "3 minutes · quick test", value: "180" },
-                  ]}
-                  value={duration}
-                  onChange={D}
-                  allowDeselect={false}
-                />
-                <Text>
-                  Set aside 2.501 XLM for the joint account and 1 XLM in ticket
-                  reserves. The ticket transfers 0.0000001 XLM. Return the
-                  account balance after expiry, less its fee. Reclaim an unused
-                  ticket separately. Save the offer link. Setup fee limit 0.0005
-                  XLM, each check-in up to 0.0002 XLM.
-                </Text>
-                {btn("Sign offer", create, !customer || !!pending)}
-                {last && <Anchor href={link(last)}>Check last offer</Anchor>}
-              </Stack>
-            </Paper>
+          {hash && (
+            <Button
+              mt="md"
+              variant="subtle"
+              leftSection={<IconRefresh size={16} />}
+              disabled={!!busy}
+              onClick={() => work("Refreshing", reload)}
+            >
+              Refresh
+            </Button>
           )}
-          {hash && btn("Refresh ledger", refresh)}
-          {p && (
-            <>
-              <Paper p="lg" withBorder>
-                <Stack>
-                  <Text fw={700}>
-                    Verify the provider address with the business
-                  </Text>
-                  <Text size="sm" className="wrap">
-                    {p.provider}
-                  </Text>
-                  <Text size="sm" className="wrap">
-                    Customer · {p.customer}
-                  </Text>
-                  <Divider />
-                  <Text>
-                    Recovery opens {new Date(p.cutoff * 1000).toUTCString()}
-                  </Text>
-                  <Text size="sm">
-                    Ledger time {new Date(p.now * 1000).toUTCString()}
-                  </Text>
-                  <Group justify="space-between">
-                    Provider setup {receipt(hash)}
-                  </Group>
-                  {p.version === 1 && <Alert>Archived offer · read only</Alert>}
-                  {provider && p.version === 2 && !p.rows && (
-                    <Share value={link(hash)} label="Offer link" />
-                  )}
-                  {address && !buyer && !provider && (
-                    <Alert color="orange">
-                      This wallet is outside the offer.
-                    </Alert>
-                  )}
-                  {p.externalTicket ? (
-                    <Alert color="orange">
-                      Ticket used outside checkout. Funding is disabled.{" "}
-                      {receipt(p.externalTicket)}
-                    </Alert>
-                  ) : !p.rows ? (
-                    <>
-                      <Text>
-                        Pay one visit at check-in before service. A paid visit
-                        cannot be recovered here, even if service fails. Lock 6
-                        XLM. Keep {xlm(6n * p.reserve)} XLM in reserve until the
-                        balances are claimed. Fee limit 0.0004 XLM. Funding
-                        closes one minute before recovery.
-                      </Text>
-                      {p.now >= p.cutoff - 60 ? (
-                        <Alert color="orange">Funding closed</Alert>
-                      ) : (
-                        buyer &&
-                        p.version === 2 &&
-                        btn("Lock 6 XLM", lock, !!pending)
-                      )}
-                    </>
-                  ) : (
-                    <Group justify="space-between">
-                      6 XLM funded {receipt(p.funding)}
-                    </Group>
-                  )}
-                </Stack>
-              </Paper>
-              {p.version === 2 && provider && p.rows && (
-                <Alert color="grape" title="Collect at check-in">
-                  Meet first. Wait for the paid receipt for this visit on your
-                  own screen before starting. An unpaid request guarantees no
-                  revenue.
-                </Alert>
-              )}
-              {p.version === 2 && (p.now >= p.cutoff - 60 || p.merged) && (
-                <Paper withBorder p="lg">
-                  <Stack>
-                    <Title order={3}>Provider reserves</Title>
-                    {p.reclaimed ? (
-                      <Group>
-                        Unused ticket returned {receipt(p.reclaimed)}
-                      </Group>
-                    ) : (
-                      !p.rows &&
-                      !p.externalTicket &&
-                      provider &&
-                      btn(
-                        "Reclaim unused ticket",
-                        () => cleanup(true),
-                        !!pending,
-                      )
-                    )}
-                    {p.merged ? (
-                      <Group>
-                        Account closed · {xlm(25010000n - p.mergeFee)} XLM after
-                        fees from the original deposit {receipt(p.merged)}
-                      </Group>
-                    ) : p.now >= p.cutoff && p.ledger > p.maxLedger ? (
-                      <>
-                        <Text>
-                          Return the joint account balance to the provider. This
-                          cannot touch the customer's unpaid visits. Fee limit
-                          0.0001 XLM.
-                        </Text>
-                        {btn(
-                          "Return provider reserve",
-                          () => cleanup(false),
-                          !!pending,
-                        )}
-                      </>
-                    ) : (
-                      <Text>
-                        Refresh after expiry to return the joint account
-                        balance.
-                      </Text>
-                    )}
-                  </Stack>
-                </Paper>
-              )}
-              {p.rows?.map(({ id, state, hash: h }, i) => (
-                <Paper key={id} withBorder p="lg">
-                  <Stack>
-                    <Group justify="space-between">
-                      <Text fw={700}>Visit {i + 1} · 2 XLM</Text>
-                      <Badge color={state === "Reserved" ? "grape" : "teal"}>
-                        {state}
-                      </Badge>
-                      {h && receipt(h)}
-                    </Group>
-                    <Text className="wrap" size="xs">
-                      {id}
-                    </Text>
-                    {state === "Paid" && p.version === 2 && (
-                      <Text fw={700} c="teal">
-                        Visit {i + 1} paid · 2 XLM received at check-in
-                      </Text>
-                    )}
-                    {p.version === 2 &&
-                      state === "Reserved" &&
-                      p.now < p.cutoff &&
-                      (provider
-                        ? btn("Request check-in " + (i + 1), () => release(id))
-                        : buyer &&
-                          id === requested && (
-                            <>
-                              <Text>
-                                Are you with the provider and ready to start
-                                visit {i + 1}? Paying now releases 2 XLM
-                                immediately. This visit cannot be reclaimed here
-                                even if service fails.
-                              </Text>
-                              {btn(
-                                "Pay 2 XLM now",
-                                () => release(id),
-                                !!pending,
-                              )}
-                              <Button
-                                variant="light"
-                                onClick={() => location.replace(link(hash))}
-                              >
-                                Leave unpaid
-                              </Button>
-                            </>
-                          ))}
-                  </Stack>
-                </Paper>
-              ))}
-              {request && (
-                <>
-                  <Alert color="orange">
-                    Wait for payment. Do not start yet. Refresh the ledger after
-                    approval.
-                  </Alert>
-                  <Share value={request} label="Signed visit link" />
-                </>
-              )}
-              {raw &&
-                p.rows &&
-                !p.rows.some(
-                  (r) => r.id === requested && r.state === "Reserved",
-                ) && <Alert>Request unavailable or already settled.</Alert>}
-              <Text size="sm">
-                Share one request at a time. Declining closes this view and
-                leaves the balance reserved. The signed link can still be
-                reopened until expiry or a provider transaction changes its
-                sequence.
-              </Text>
-              <Anchor href="http://127.0.0.1:4174" target="_blank">
-                Open standalone recovery ↗
-              </Anchor>
-              <Text size="sm">
-                Start npm run recovery separately. Use the same customer wallet
-                after expiry.
-              </Text>
-            </>
-          )}
-        </Stack>
+        </section>
       </main>
-    </MantineProvider>
+      <footer>
+        <Text size="sm">
+          Hackathon prototype on Stellar Testnet · Never use a personal wallet
+          or real funds.
+        </Text>
+        {lab && (
+          <Button
+            variant="subtle"
+            size="compact-md"
+            px={0}
+            disabled={!!busy}
+            onClick={() => {
+              endPractice();
+              location.href = home;
+            }}
+          >
+            End practice and discard both keys
+          </Button>
+        )}
+      </footer>
+    </>
   );
+  async function pick() {
+    const picked = await connect();
+    sessionStorage.setItem(walletSlot, picked);
+    setWallet(picked);
+  }
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  <MantineProvider theme={theme}>
+    <App />
+  </MantineProvider>,
+);

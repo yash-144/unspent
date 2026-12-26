@@ -11,8 +11,9 @@
     "test": "node --test test/*.test.mjs",
     "build:recovery": "vite build --config recovery/vite.config.js",
     "recovery": "npm run build:recovery && vite preview --config recovery/vite.config.js --host 127.0.0.1 --port 4174 --strictPort",
-    "build:checkout": "vite build --config checkout/vite.config.js",
+    "build:checkout": "vite build --config checkout/vite.config.js && vite build --config recovery/vite.config.js --outDir ../dist-checkout/recovery",
     "checkout": "npm run build:checkout && vite preview --config checkout/vite.config.js --host 127.0.0.1 --port 4175 --strictPort",
+    "test:practice": "node test/practice-browser.cjs",
     "test:checkout": "node test/checkout-browser.cjs",
     "test:ticket": "node test/ticket-live.mjs"
   },

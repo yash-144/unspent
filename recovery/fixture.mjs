@@ -7,14 +7,17 @@ import {
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
 import { network } from "./ledger.mjs";
-// An isolated exercise. The real package proof runs in demo/merchant.mjs.
-export async function seed() {
-  const customer = Keypair.random(),
-    address = customer.publicKey();
+export async function friendbot(address) {
   const response = await fetch(
     "https://friendbot.stellar.org/?addr=" + address,
   );
   if (!response.ok) throw Error("Testnet faucet unavailable. Try again later.");
+}
+// An isolated exercise. The real package proof runs in demo/merchant.mjs.
+export async function seed() {
+  const customer = Keypair.random(),
+    address = customer.publicKey();
+  await friendbot(address);
   const account = await network.loadAccount(address);
   const time = Date.parse(
     (await network.ledgers().order("desc").limit(1).call()).records[0]

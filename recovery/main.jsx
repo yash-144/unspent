@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   MantineProvider,
@@ -38,11 +38,15 @@ import {
   reconcile,
 } from "./ledger.mjs";
 import { seed } from "./fixture.mjs";
+import { practice } from "./practice.mjs";
+import { Header, ink, theme, txLink } from "../src/ui.jsx";
 import "./style.css";
+
+// Checkout on the same origin can hand over its practice customer.
+const shared = location.hash === "#practice" ? practice() : null;
 
 const fmt = (t) =>
   new Date(t).toISOString().slice(0, 19).replace("T", " ") + " UTC";
-const txLink = (h) => "https://horizon-testnet.stellar.org/transactions/" + h;
 const short = (a) => a.slice(0, 8) + "…" + a.slice(-8);
 function App() {
   const [address, setAddress] = useState(""),
@@ -118,7 +122,15 @@ function App() {
     setReview(null);
     await scan(address);
   }
+  useEffect(() => {
+    if (!shared) return;
+    const key = shared.keys.customer;
+    setDemo(key);
+    setAddress(key.publicKey());
+    work("Scanning Stellar", () => scan(key.publicKey()));
+  }, []);
   const reset = () => {
+    history.replaceState(null, "", location.pathname);
     setAddress("");
     setSnapshot(null);
     setDemo(null);
@@ -128,21 +140,9 @@ function App() {
     setPending("");
   };
   return (
-    <MantineProvider
-      theme={{
-        fontFamily: "Avenir Next,system-ui,sans-serif",
-        primaryColor: "grape",
-        primaryShade: 8,
-        defaultRadius: "md",
-      }}
-    >
+    <MantineProvider theme={theme}>
+      <Header />
       <main>
-        <Group justify="space-between">
-          <strong className="logo">Unspent</strong>
-          <Badge tt="none" variant="light" color="grape" size="lg">
-            Stellar Testnet
-          </Badge>
-        </Group>
         <div className="head">
           <Title order={1}>Recover unused funds</Title>
           <Text size="lg">
@@ -193,7 +193,7 @@ function App() {
                   process is involved.
                 </Text>
                 <Button
-                  color="#351337"
+                  color={ink}
                   onClick={() =>
                     work("Funding two test balances", async () => {
                       const k = await seed();
@@ -254,6 +254,14 @@ function App() {
               >
                 Verify receipt
               </Anchor>
+              {shared?.offer && (
+                <>
+                  {" · "}
+                  <Anchor href={"../#" + shared.offer}>
+                    Back to your pass
+                  </Anchor>
+                </>
+              )}
             </Alert>
           )}
           {pending && !busy && (
@@ -343,7 +351,7 @@ function App() {
               {entries.length > 0 && (
                 <Button
                   size="lg"
-                  color="#351337"
+                  color={ink}
                   disabled={!!busy || !picked.length || !!pending}
                   onClick={() =>
                     work("Checking eligibility", async () =>
@@ -381,6 +389,7 @@ function App() {
           if (!busy) setReview(null);
         }}
         title="Confirm Testnet claim"
+        closeButtonProps={{ "aria-label": "Close" }}
       >
         {review && (
           <Stack>
@@ -402,6 +411,8 @@ function App() {
               Receive at least {xlm(review.gross - review.cap)} XLM
             </Text>
             <Button
+              size="md"
+              color={ink}
               loading={!!busy}
               onClick={() => work("Signing and submitting", sign)}
             >

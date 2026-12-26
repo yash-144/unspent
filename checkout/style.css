@@ -1,25 +1,48 @@
-.logo {
-  color: inherit;
-  font-weight: 800;
-  text-decoration: none;
+main {
+  align-items: start;
 }
-.ticket {
-  background:
-    radial-gradient(circle at 97% 12%, #eea2a8 0 8%, transparent 8.2%), #351337;
-  color: #fff5df;
-  padding: 30px;
-  border-radius: 20px;
+.paper {
+  position: sticky;
+  top: 24px;
 }
-.ticket h1 {
-  font-size: clamp(32px, 6vw, 52px);
-  letter-spacing: -0.055em;
-  line-height: 1.04;
-  margin: 24px 0 18px;
-  max-width: 440px;
+.quiet {
+  color: #705970;
 }
-.ticket p:first-child {
-  color: #f2baab;
+.practice {
+  width: 88%;
+  max-width: 1230px;
+  margin: 16px auto 0;
+  background: #f0e2fd;
+  border-radius: 14px;
+  padding: 10px 16px;
 }
-main .mantine-Paper-root {
-  border-radius: 18px;
+section h1:first-child,
+section > div:first-child h1 {
+  margin-top: 0;
+}
+@media (max-width: 820px) {
+  .paper {
+    position: static;
+  }
+  .practice {
+    width: 94%;
+  }
+  /* Keep the next action in view once someone is using a pass. */
+  main.active {
+    margin-top: 16px;
+    gap: 20px;
+  }
+  .active .paper {
+    padding: 14px 8%;
+    border-radius: 24px;
+  }
+  .active .wave {
+    display: none;
+  }
+  .active .ticket {
+    transform: rotate(-1deg);
+  }
+  .active .ticket > :first-child {
+    padding-bottom: 0;
+  }
 }

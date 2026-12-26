@@ -5,6 +5,7 @@ import {
 } from "@stellar/varial-sdk";
 import { Networks } from "@stellar/stellar-sdk";
 import { check, attach, parse } from "./protocol.mjs";
+import { practiceKey } from "../recovery/practice.mjs";
 export async function connect() {
   const res = await requestAccess();
   check(!res.error && res.address, "Allow this page in Varial.");
@@ -15,6 +16,11 @@ export async function connect() {
   return res.address;
 }
 export async function sign(t, address) {
+  const key = practiceKey(address);
+  if (key) {
+    t.sign(key);
+    return t;
+  }
   check((await connect()) === address, "Select the original wallet in Varial.");
   const res = await signTransaction(t.toXDR(), {
     address,
