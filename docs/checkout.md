@@ -66,11 +66,23 @@ The setup transaction has an exclusive maximum ledger M. The joint account start
 
 The first operation of funding claims a one-stroop ticket. A second funding transaction cannot claim the same ticket. Claiming the ticket elsewhere invalidates the offer. Setup, funding and visit status come from Horizon history. A missing balance alone never counts as a paid visit. If history is unavailable, check the original transaction receipts. A Testnet reset can erase them.
 
-A request carries a provider-signed transaction in the URL fragment. The customer checks its complete transaction hash against a locally constructed payment using the joint account’s next sequence number. Approval adds the customer's signature. The joint account belongs to one pass and neither side can use it alone, so a provider’s other customers and payments leave the request valid. Paying one visit voids any other open request on the same pass. A local decline is neither a permanent revocation nor a shared dispute. The ledger cannot determine attendance.
+A request carries a provider-signed transaction in the URL fragment, written so that apps which re-encode links do not break it. The customer checks its complete transaction hash against a locally constructed payment using the joint account’s next sequence number. Approval adds the customer's signature. The joint account belongs to one pass and neither side can use it alone, so a provider’s other customers and payments leave the request valid. Paying one visit voids any other open request on the same pass. A local decline is neither a permanent revocation nor a shared dispute. The ledger cannot determine attendance.
 
 ## Repeat the automated browser test
 
 With both servers running and Google Chrome installed, run `npm run test:checkout`. Allow several minutes for Friendbot and the ledger cutoff. The script runs two isolated mobile-sized browser contexts. The installed Varial SDK exchanges messages with a test double that signs with two disposable keys. No extension credentials are used. The transactions, signatures, fees and receipts are real Testnet operations. Separately run `npm test` for modified terms, signer changes, altered payees, added operations, expiry and replay checks.
+
+## End a pass early
+
+Either side can choose **Propose refunding …** on an open pass, sign and send the link. The other side opens it and chooses **Agree and refund …** or **Keep the pass**. Nothing moves until the second signature.
+
+The agreement is one transaction. It claims every unpaid visit, pays that total to the customer and returns the remaining deposit to the provider by closing the joint account. If any part fails, none of it happens. Visits already paid stay paid. Paying another visit first cancels the proposal, because both use the joint account's next sequence number. If every visit is already paid, the provider can ask the customer to release the deposit early in the same way.
+
+This needs both people. If the provider has disappeared, the customer still waits for the deadline and claims alone. Offers in formats 1 to 3 do not support it.
+
+`npm run test:ending` checks this on Testnet. Recorded run · [refund of three visits](https://horizon-testnet.stellar.org/transactions/ca70a05272f94713c75caefb184cac1828ae4750053aafcffa869b31569dd023) · [deposit released after the last visit](https://horizon-testnet.stellar.org/transactions/729152b27b4eb3eeeda898cc3411699f2fb12ab5643f3b8e2d002d4e58e361fe).
+
+The same test covers a failure found in review. If the provider's account no longer exists when the deposit return is broadcast, the return fails and its one-time authorization is spent. The pass page then stopped loading. It now loads, reports the failure and lets both sides [release the deposit together](https://horizon-testnet.stellar.org/transactions/12aa9104d54084922ea1e8952094c3c28092f00c3f894734ac6fdf9cb4c48ea8). The customer's [own recovery](https://horizon-testnet.stellar.org/transactions/241ac9e18735a0f0be45f12424ee5b3456b0284f941431491f4b9d56f0647a30) was never affected.
 
 ## Several customers at once
 

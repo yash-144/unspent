@@ -1,8 +1,10 @@
 # Unspent
 
-**What happens to your prepaid lessons if the school closes after the first one?**
+**Protect what you haven’t used.**
 
-Unspent lets customers fund services individually inside one prepaid package. The provider sets the price, the number of visits and the deadline. At check-in, both parties approve one payment. The provider waits for confirmation before starting. A paid visit cannot be reclaimed if the service falls through. After the agreed deadline, the customer can reclaim unused amounts without the provider's signature.
+You pay upfront for ten driving lessons, eight physiotherapy sessions or a course of salon visits. After the first one, the business closes. Who gives you the rest back?
+
+Unspent lets customers fund services individually inside one prepaid package. The provider sets the price, the number of visits and the deadline. At check-in, both parties approve one payment. The provider waits for confirmation before starting. A paid visit cannot be reclaimed if the service falls through. After the agreed deadline, the customer can reclaim unused amounts without the provider's signature. Before it, both sides can agree to end the package early and refund what is unused.
 
 [Watch the demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Captions](media/unspent.srt) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
 
@@ -63,7 +65,7 @@ With two funded Varial 5.55.0 profiles set to Testnet, follow the [two-profile w
 
 ### 4. Host the static build
 
-There is no hosted copy yet. `npm run build:checkout` writes checkout and recovery to `dist-checkout/`. The files use relative paths and have no server code, so any static host works, including one that serves them from a subpath.
+`npm run build:checkout` writes checkout and recovery to `dist-checkout/`. The files use relative paths and have no server code, so any static host works, including one that serves them from a subpath. [vercel.json](vercel.json) holds the settings for Vercel. Import the repository and deploy without changing anything.
 
 ```sh
 npm run build:checkout
@@ -89,7 +91,7 @@ Closure does not unlock funds. The agreed deadline does. The demo automates subm
 
 ## Verify the recorded run
 
-The film combines screen captures of two Testnet runs, one with practice wallets and one with [two Varial wallets](docs/checkout.md#varial-extension-run), with waiting time shortened. Run `node checkout/verify.mjs` to check 18 receipts from both, an earlier Varial run and an offer nobody bought. The table below covers the separate automated shutdown guide. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
+The film shows the default three-visit package and an earlier homepage. It combines screen captures of two Testnet runs, one with practice wallets and one with [two Varial wallets](docs/checkout.md#varial-extension-run), with waiting time shortened. Run `node checkout/verify.mjs` to check 18 receipts from both, an earlier Varial run and an offer nobody bought. The table below covers the separate automated shutdown guide. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
 
 | UTC | Operation | Horizon transaction |
 |---|---|---|
@@ -105,6 +107,7 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 | `npm test` | Offline signer, offer, payment, deadline, reserve and recovery tests |
 | `node checkout/verify.mjs` | Read-only verification of 18 receipts from the film, the earlier Varial run and an unused offer |
 | `npm run test:practice` | Walks the practice checkout as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
+| `npm run test:ending` | Live Testnet check of refunds both sides agree to, and of a deposit return that failed. About three minutes. |
 | `npm run test:customers` | Live Testnet check of three customers with open requests at once. About three minutes. |
 | `npm run test:package` | Live Testnet checks of a 30-day package and a 20-visit package. About two minutes. |
 | `npm run test:ticket` | Live Testnet [attack tests on the one-use ticket](docs/checkout.md#attack-the-ticket-on-testnet) |
@@ -117,7 +120,7 @@ If Friendbot rate-limits requests, wait before a fresh run or use the read-only 
 
 ## Who this is for
 
-Anyone prepaying a provider for a series of services, including driving lessons, tutoring and salon visits. A documented example of the underlying risk is the [reported loss of more than S$3.97 million after fitness and yoga closures in Singapore](https://www.asiaone.com/singapore/true-fitness-closures-nearly-1600-complaints-4m-prepayment-losses). This evidence establishes the problem. Merchant willingness to accept delayed payment remains untested.
+Anyone prepaying a provider for a series of visits. The same offer covers driving schools, physiotherapy and dental clinics, salons, tutors, music teachers, personal training and home services. Each of these would need its own commercial validation. The service type is written to a public ledger, so clinics use the neutral **Appointments** label and never name a treatment. A documented example of the underlying risk is the [reported loss of more than S$3.97 million after fitness and yoga closures in Singapore](https://www.asiaone.com/singapore/true-fitness-closures-nearly-1600-complaints-4m-prepayment-losses). This evidence establishes the problem. Merchant willingness to accept delayed payment remains untested.
 
 ## Boundaries and next steps
 

@@ -2,7 +2,7 @@
 
 A customer buys three driving lessons, finishes one and finds the school has closed. The instructor earned one payment. Can the customer get the other two back without anyone at the school answering a message?
 
-Unspent separates a package into individually funded services on Stellar. Both parties approve payment for each service before an agreed deadline. From that deadline onward the customer alone can reclaim the unused amounts. **The deadline controls recovery.** Closing early does not accelerate it, and leaving the business open does not extend it.
+Unspent separates a package into individually funded services on Stellar. Both parties approve payment for each service before an agreed deadline. From that deadline onward the customer alone can reclaim the unused amounts. **The deadline controls recovery** unless both sides agree to [end the pass early](checkout.md#end-a-pass-early). A business closing does not accelerate it, and leaving the business open does not extend it.
 
 ## What the demo proves
 
@@ -30,6 +30,7 @@ One unit represents an agreed service at a fixed price. These are illustrative u
 | Package | One payable unit | What the parties confirm |
 | --- | --- | --- |
 | Driving lessons | A completed lesson | Both are ready to start the lesson. |
+| Physiotherapy or dental visits | An attended appointment | Both are ready to start. The offer only ever says “Appointments”, because the ledger is public. |
 | Salon visits | One treatment | Both are ready to start the treatment. Extras require a separate agreement. |
 | Tutoring | One lesson | The tutor and payer agree that the lesson can start. |
 
