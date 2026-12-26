@@ -1,0 +1,190 @@
+import {
+  Horizon,
+  Networks,
+  Operation,
+  TransactionBuilder,
+  StrKey,
+  Keypair,
+} from "@stellar/stellar-sdk";
+import { horizon, stroops } from "../demo/terms.mjs";
+
+export const network = new Horizon.Server(horizon);
+export const feeCap = 1000n;
+export function xlm(n) {
+  const value = BigInt(n);
+  return (
+    String(value / 10000000n) + "." + String(value % 10000000n).padStart(7, "0")
+  );
+}
+export function classify(row, customer) {
+  if (
+    row?.asset !== "native" ||
+    !/^00000000[a-f0-9]{64}$/.test(row.id) ||
+    !/^\d+\.\d{7}$/.test(row.amount) ||
+    stroops(row.amount) <= 0n ||
+    !Array.isArray(row.claimants) ||
+    row.claimants.length !== 2
+  )
+    return null;
+  const mine = row.claimants.find((c) => c?.destination === customer);
+  const joint = row.claimants.find((c) => c?.destination !== customer);
+  if (!StrKey.isValidEd25519PublicKey(joint?.destination ?? "")) return null;
+  const late = mine?.predicate?.not,
+    early = joint.predicate;
+  if (
+    !late?.abs_before ||
+    early?.abs_before !== late.abs_before ||
+    Object.keys(mine.predicate).length !== 1
+  )
+    return null;
+  const cutoff = Date.parse(late.abs_before);
+  if (!Number.isFinite(cutoff) || cutoff % 1000 !== 0) return null;
+  for (const p of [early, late]) {
+    if (
+      Object.keys(p).some(
+        (k) => !["abs_before", "abs_before_epoch"].includes(k),
+      )
+    )
+      return null;
+    if (
+      p.abs_before_epoch != null &&
+      Number(p.abs_before_epoch) !== cutoff / 1000
+    )
+      return null;
+  }
+  return { id: row.id, amount: row.amount, joint: joint.destination, cutoff };
+}
+export async function pages(read) {
+  const rows = new Map(),
+    seen = new Set();
+  let cursor;
+  for (;;) {
+    const records = await read(cursor);
+    for (const row of records) rows.set(row.id, row);
+    if (records.length < 200) return [...rows.values()];
+    cursor = records.at(-1).paging_token;
+    if (!cursor || seen.has(cursor))
+      throw Error("Incomplete balance history. Refresh and try again.");
+    seen.add(cursor);
+  }
+}
+async function latest(server) {
+  const {
+    records: [ledger],
+  } = await server.ledgers().order("desc").limit(1).call();
+  const time = Date.parse(ledger.closed_at);
+  if (!Number.isFinite(time)) throw Error("Ledger clock unavailable.");
+  return {
+    time,
+    sequence: ledger.sequence,
+    reserve: BigInt(ledger.base_reserve_in_stroops),
+  };
+}
+export async function discover(address, server = network) {
+  if (!StrKey.isValidEd25519PublicKey(address))
+    throw Error("Use a valid public Stellar address starting with G.");
+  const records = await pages(async (cursor) => {
+    const q = server
+      .claimableBalances()
+      .claimant(address)
+      .order("asc")
+      .limit(200);
+    return (await (cursor ? q.cursor(cursor) : q).call()).records;
+  });
+  const entries = records
+    .map((row) => classify(row, address))
+    .filter(Boolean)
+    .sort((a, b) => a.cutoff - b.cutoff);
+  return {
+    address,
+    entries,
+    skipped: records.length - entries.length,
+    ...(await latest(server)),
+  };
+}
+export function spendable(account, reserve) {
+  const b = account.balances.find((b) => b.asset_type === "native");
+  const units =
+    2 + account.subentry_count + account.num_sponsoring - account.num_sponsored;
+  return (
+    stroops(b.balance) -
+    stroops(b.selling_liabilities) -
+    BigInt(units) * reserve
+  );
+}
+export async function prepare(address, selection, server = network) {
+  if (
+    !StrKey.isValidEd25519PublicKey(address) ||
+    !selection.length ||
+    selection.length > 3 ||
+    new Set(selection.map((r) => r.id)).size !== selection.length
+  )
+    throw Error("Select one to three distinct balances.");
+  const ledger = await latest(server);
+  const current = await Promise.all(
+    selection.map(async (old) => {
+      const record = await server
+        .claimableBalances()
+        .claimableBalance(old.id)
+        .call();
+      const entry = classify(record, address);
+      if (
+        !entry ||
+        ["id", "joint", "cutoff", "amount"].some((k) => old[k] !== entry[k])
+      )
+        throw Error("The selection changed. Scan again.");
+      if (entry.cutoff > ledger.time)
+        throw Error("Recovery has not opened on Stellar yet.");
+      return entry;
+    }),
+  );
+  const account = await server.loadAccount(address);
+  const cap = feeCap * BigInt(current.length);
+  const gross = current.reduce((sum, r) => sum + stroops(r.amount), 0n);
+  if (gross <= cap || spendable(account, ledger.reserve) < cap)
+    throw Error("Check the amount and spendable fee balance.");
+  const tx = new TransactionBuilder(account, {
+    networkPassphrase: Networks.TESTNET,
+    fee: String(feeCap),
+    timebounds: { minTime: 0, maxTime: ledger.time / 1000 + 120 },
+  });
+  for (const entry of current)
+    tx.addOperation(Operation.claimClaimableBalance({ balanceId: entry.id }));
+  const unsigned = tx.build();
+  return {
+    unsigned,
+    hash: unsigned.hash().toString("hex"),
+    address,
+    cap,
+    gross,
+  };
+}
+export function validateSigned(intent, xdr) {
+  const signed = TransactionBuilder.fromXDR(xdr, Networks.TESTNET);
+  if (
+    signed.hash().toString("hex") !== intent.hash ||
+    signed.source !== intent.address ||
+    signed.signatures.length !== 1 ||
+    !Keypair.fromPublicKey(intent.address).verify(
+      signed.hash(),
+      signed.signatures[0].signature(),
+    )
+  )
+    throw Error("Transaction changed or unexpected signer. Nothing sent.");
+  return signed;
+}
+export async function submit(intent, xdr, server = network) {
+  const signed = validateSigned(intent, xdr);
+  const result = await server.submitTransaction(signed);
+  if (
+    result.hash !== intent.hash ||
+    !result.successful ||
+    BigInt(result.fee_charged) > intent.cap
+  )
+    throw Error("Check the receipt before retrying.");
+  return {
+    hash: result.hash,
+    fee: BigInt(result.fee_charged),
+    net: intent.gross - BigInt(result.fee_charged),
+  };
+}
