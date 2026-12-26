@@ -14,7 +14,8 @@ import { IconRefresh } from "@tabler/icons-react";
 import "@mantine/core/styles.css";
 import { Header, Pass, Receipt, theme } from "../src/ui.jsx";
 import "./style.css";
-import { network } from "../recovery/ledger.mjs";
+import { network, short } from "../recovery/ledger.mjs";
+import { forget, remember, remembered } from "./history.mjs";
 import {
   endPractice,
   practice,
@@ -22,7 +23,7 @@ import {
   updatePractice,
 } from "../recovery/practice.mjs";
 import { connect } from "./wallet.mjs";
-import { check, digest } from "./protocol.mjs";
+import { check, digest, total } from "./protocol.mjs";
 import * as steps from "./actions.mjs";
 import { useOffer } from "./use-offer.mjs";
 import { Start, Welcome } from "./start.jsx";
@@ -52,6 +53,7 @@ function App() {
     [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
     [request, setRequest] = useState(null),
+    [draft, setDraft] = useState(null),
     [pending, setPending] = useState("");
   const { p, refresh, seconds } = useOffer(hash, !!busy);
   const address = lab ? lab.keys[lab.role].publicKey() : wallet;
@@ -113,13 +115,20 @@ function App() {
   const create = (terms) =>
     work("Creating the offer", async () => {
       const t = await steps.createOffer({ address, ...terms });
-      localStorage.setItem("last-offer-" + address, digest(t));
-      const h = await send(t);
+      const h = digest(t);
+      // Saved first so an unconfirmed offer can still be found and checked.
+      remember(address, { hash: h, ...terms });
+      try {
+        await send(t);
+      } catch (e) {
+        if (e.response?.data?.extras?.result_codes) forget(address, h);
+        throw e;
+      }
       updatePractice({ offer: h });
       location.hash = h;
     });
   const act = {
-    lock: step("Locking 6 XLM", () =>
+    lock: step(p ? `Locking ${short(total(p))} XLM` : "", () =>
       steps.lockFunds(hash, address, p.reserve),
     ),
     approve: (id) =>
@@ -146,8 +155,9 @@ function App() {
     request && p?.rows?.find((r) => r.id === request.id)?.state === "Reserved"
       ? request
       : null;
-  const last =
-    address && !hash ? localStorage.getItem("last-offer-" + address) : null;
+  // The pass previews an offer while the provider is still writing it.
+  const shown = p ?? (address ? draft : null);
+  const offers = address && !hash ? remembered(address) : [];
 
   return (
     <>
@@ -174,7 +184,11 @@ function App() {
       )}
       <main className={address || hash ? "active" : undefined}>
         {(p || !hash) && (
-          <Pass service={p?.service ?? 0} punches={punches(p)} />
+          <Pass
+            service={shown?.service ?? 0}
+            punches={punches(shown)}
+            price={shown ? short(shown.price) : undefined}
+          />
         )}
         <section>
           {hash ? (
@@ -193,10 +207,11 @@ function App() {
           ) : address ? (
             <Start
               key={address}
-              {...{ address, busy, last, lab }}
+              {...{ address, busy, offers, lab }}
               role={lab ? lab.role : side}
               onRole={lab ? switchTo : setSide}
               onCreate={create}
+              onPreview={setDraft}
             />
           ) : (
             <Welcome

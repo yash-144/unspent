@@ -65,7 +65,18 @@ main {
   margin: 0;
 }
 .punches > li {
-  width: 30%;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.punches.dense {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  padding: 18px;
+}
+.dense > li {
+  display: grid;
+  place-items: center;
 }
 .punches::before,
 .punches::after {
@@ -103,6 +114,8 @@ h1 {
 }
 .fact dd {
   margin: 0;
+  flex-shrink: 0;
+  max-width: 60%;
   font-weight: 700;
   text-align: right;
 }

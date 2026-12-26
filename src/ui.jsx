@@ -78,8 +78,11 @@ const rings = Array.from({ length: 72 }, (_, i) => {
   };
 });
 // Each punch is { label, mark } where mark is "paid", "back" or undefined.
-export function Pass({ service, punches }) {
-  const [name, Icon] = examples[service];
+// Up to three visits show their state in words. Longer passes use a compact
+// grid, with the same words available to screen readers.
+export function Pass({ service, punches, price = "2" }) {
+  const [name, Icon] = examples[service],
+    dense = punches.length > 3;
   return (
     <div className="paper">
       <div className="ticket">
@@ -104,13 +107,19 @@ export function Pass({ service, punches }) {
         </svg>
         <div className="info">
           <Title order={2}>{name}</Title>
-          <Text fw={500}>3 visits at 2 XLM each</Text>
+          <Text fw={500}>
+            {punches.length} {punches.length === 1 ? "visit" : "visits"} at{" "}
+            {price} XLM each
+          </Text>
         </div>
-        <ol className="punches">
+        <ol className={dense ? "punches dense" : "punches"}>
           {punches.map(({ label, mark }, i) => (
-            <li key={i}>
+            <li
+              key={i}
+              aria-label={dense ? `Visit ${i + 1}, ${label}` : undefined}
+            >
               <ThemeIcon
-                size={46}
+                size={dense ? 34 : 46}
                 radius="xl"
                 variant={mark === "paid" ? "filled" : "outline"}
                 color={ink}
@@ -123,9 +132,11 @@ export function Pass({ service, punches }) {
                   i + 1
                 )}
               </ThemeIcon>
-              <Text mt={5} size="sm" fw={600}>
-                {label}
-              </Text>
+              {!dense && (
+                <Text mt={5} size="sm" fw={600}>
+                  {label}
+                </Text>
+              )}
             </li>
           ))}
         </ol>

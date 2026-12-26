@@ -9,13 +9,32 @@ import {
   StrKey,
   TransactionBuilder as B,
 } from "@stellar/stellar-sdk";
-import { network } from "../recovery/ledger.mjs";
-import { unit } from "../demo/terms.mjs";
+import { network, xlm } from "../recovery/ledger.mjs";
+import { stroops } from "../demo/terms.mjs";
 export const services = [
   "Driving lessons",
   "Salon visits",
   "Tutoring sessions",
 ];
+// Each visit is its own balance, so the count is bounded by the reserve the
+// customer can reasonably lock and by one readable recovery transaction.
+export const limits = {
+  visits: 20,
+  minPrice: 1000000n,
+  maxPrice: 99999900000n,
+  days: 180,
+};
+const cent = 100000n;
+// Offers before version 3 were always three visits of 2 XLM.
+const classic = { visits: 3, price: 20000000n };
+export const total = (p) => p.price * BigInt(p.visits);
+// How long a new offer can be funded. Short tests keep the original rule.
+export function closing(now, duration) {
+  const cutoff = now + duration;
+  return duration <= 3600
+    ? cutoff - 60
+    : now + Math.min(86400, Math.floor(duration / 2));
+}
 const native = Asset.native(),
   fee = "1000",
   net = Networks.TESTNET;
@@ -53,15 +72,16 @@ export function reclaimTicket(p, seq) {
   return new B(new Account(p.provider, String(BigInt(seq) - 1n)), {
     fee,
     networkPassphrase: net,
-    timebounds: { minTime: p.cutoff - 60, maxTime: 0 },
+    timebounds: { minTime: p.closes, maxTime: 0 },
   })
     .addOperation(O.claimClaimableBalance({ balanceId: p.ticket }))
     .build();
 }
 export function offer(p, seq) {
   const { provider, customer, joint, service, cutoff, maxLedger } = p;
-  const modern = p.version !== 1;
-  const before = C.predicateBeforeAbsoluteTime(String(cutoff - 60));
+  const version = p.version ?? 3,
+    modern = version !== 1;
+  const before = C.predicateBeforeAbsoluteTime(String(p.closes));
   check(
     new Set([provider, customer, joint]).size === 3 &&
       [provider, customer, joint].every((a) =>
@@ -73,12 +93,31 @@ export function offer(p, seq) {
     Number.isInteger(service) &&
       services[service] &&
       Number.isSafeInteger(cutoff) &&
-      cutoff > 120,
+      cutoff > 120 &&
+      Number.isSafeInteger(p.closes) &&
+      p.closes > 0 &&
+      p.closes <= cutoff - 60,
   );
+  if (version === 3)
+    check(
+      Number.isInteger(p.visits) &&
+        p.visits >= 1 &&
+        p.visits <= limits.visits &&
+        p.price >= limits.minPrice &&
+        p.price <= limits.maxPrice &&
+        p.price % cent === 0n,
+      "Choose 1 to 20 visits at 0.10 to 9999.99 XLM each.",
+    );
+  else
+    check(
+      p.visits === classic.visits &&
+        p.price === classic.price &&
+        p.closes === cutoff - 60,
+    );
   return build(
     provider,
     seq,
-    cutoff - 60,
+    p.closes,
     [
       O.createAccount({
         destination: joint,
@@ -112,16 +151,28 @@ export function offer(p, seq) {
           : [new C(customer)],
       }),
     ],
-    `Unspent${modern ? 2 : 1}/${service}/${cutoff}`,
+    version === 3
+      ? `U3/${service}/${cutoff}/${p.visits}/${xlm(p.price).slice(0, -5)}`
+      : `Unspent${version}/${service}/${cutoff}`,
     modern ? maxLedger : undefined,
   );
 }
 export function terms(t) {
-  const [prefix, service, cutoff] = String(t.memo.value).split("/");
-  const version = prefix === "Unspent1" ? 1 : 2;
+  const [prefix, service, cutoff, visits, price] = String(t.memo.value).split(
+    "/",
+  );
+  const version = { Unspent1: 1, Unspent2: 2, U3: 3 }[prefix];
+  check(
+    version && (version < 3 || /^\d{1,4}\.\d\d$/.test(price)),
+    "Offer terms do not match.",
+  );
   const index = version === 1 ? 3 : 4;
   const p = {
     version,
+    ...(version === 3
+      ? { visits: Number(visits), price: stroops(price + "00000") }
+      : classic),
+    closes: Number(t.timeBounds?.maxTime),
     maxLedger: t.ledgerBounds?.maxLedger,
     provider: t.source,
     customer: t.operations[index]?.claimants?.[0]?.destination,
@@ -158,12 +209,12 @@ export function verifyJoint(p, a) {
 }
 export function fund(p, seq) {
   const early = C.predicateBeforeAbsoluteTime(String(p.cutoff));
-  return build(p.customer, seq, p.cutoff - 60, [
+  return build(p.customer, seq, p.closes, [
     O.claimClaimableBalance({ balanceId: p.ticket }),
-    ...[0, 1, 2].map(() =>
+    ...Array.from({ length: p.visits }, () =>
       O.createClaimableBalance({
         asset: native,
-        amount: unit,
+        amount: xlm(p.price),
         claimants: [
           new C(p.joint, early),
           new C(p.customer, C.predicateNot(early)),
@@ -178,7 +229,7 @@ export function visit(p, id, seq) {
     O.payment({
       source: p.joint,
       destination: p.provider,
-      amount: unit,
+      amount: xlm(p.price),
       asset: native,
     }),
   ]);
@@ -238,7 +289,25 @@ async function closure(p) {
     throw e;
   }
 }
+// Confirmed Stellar transactions never change, so remember the ones that
+// settled a balance. A page left open for days then asks only what is new.
+const settledBy = new Map();
 async function consumed(id) {
+  if (settledBy.has(id)) return settledBy.get(id);
+  const t = await findClaim(id);
+  if (t) settledBy.set(id, t);
+  return t;
+}
+async function openBalances(p) {
+  const { records } = await network
+    .claimableBalances()
+    .claimant(p.joint)
+    .sponsor(p.customer)
+    .limit(200)
+    .call();
+  return new Set(records.map((r) => r.id));
+}
+async function findClaim(id) {
   const { records } = await network
     .transactions()
     .forClaimableBalance(id)
@@ -269,11 +338,13 @@ export async function read(hash) {
     t = parse(r.envelope_xdr);
   check(r.successful && digest(t) === hash);
   const p = terms(t);
+  const created = Date.parse(r.created_at) / 1000;
   check(
-    p.cutoff <= Date.parse(r.created_at) / 1000 + 600,
+    p.cutoff <= created + (p.version < 3 ? 600 : limits.days * 86400) &&
+      p.closes <= created + 86400,
     "Offer exceeds the maximum Testnet window.",
   );
-  if (p.version === 2) {
+  if (p.version >= 2) {
     check(
       p.maxLedger > r.ledger_attr && p.maxLedger <= r.ledger_attr + 12,
       "Unexpected cleanup window.",
@@ -284,7 +355,7 @@ export async function read(hash) {
   } catch (e) {
     // Only a missing or changed account can mean closure. Report outages as is.
     const status = e.response?.status;
-    if (p.version !== 2 || (e.response && status !== 404)) throw e;
+    if (p.version < 2 || (e.response && status !== 404)) throw e;
     const closed = await closure(p);
     if (!closed) throw e;
     Object.assign(p, closed);
@@ -292,7 +363,7 @@ export async function read(hash) {
   const funding = await consumed(p.ticket);
   if (
     funding &&
-    p.version === 2 &&
+    p.version >= 2 &&
     digest(funding) === digest(reclaimTicket(p, funding.sequence))
   )
     return { ...p, reclaimed: digest(funding), ...(await clock()) };
@@ -300,10 +371,13 @@ export async function read(hash) {
   // An out-of-band ticket claim must not hide the provider's exit.
   if (digest(funding) !== digest(fund(p, funding.sequence)))
     return { ...p, externalTicket: digest(funding), ...(await clock()) };
+  // An ID missing from this list still needs its claim transaction. A missing
+  // balance alone never counts as paid or recovered.
+  const open = await openBalances(p);
   const rows = await Promise.all(
-    [1, 2, 3].map(async (n) => {
-      const id = funding.getClaimableBalanceId(n),
-        tx = await consumed(id);
+    Array.from({ length: p.visits }, async (_, i) => {
+      const id = funding.getClaimableBalanceId(i + 1),
+        tx = open.has(id) ? null : await consumed(id);
       if (!tx) return { id, state: "Reserved" };
       const paid = digest(tx) === digest(visit(p, id, tx.sequence));
       const recovered =

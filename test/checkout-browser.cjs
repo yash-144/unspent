@@ -65,7 +65,7 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
   // The tab remembers the public address, so each page connects only once.
   connect = async (p) => {
     await click(p, "Connect Varial");
-    await title(p, "Offer three visits");
+    await title(p, "Create an offer");
   };
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true }),

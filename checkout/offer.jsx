@@ -9,18 +9,28 @@ import {
   Text,
 } from "@mantine/core";
 import { Facts, Receipt, ink } from "../src/ui.jsx";
-import { xlm } from "../recovery/ledger.mjs";
+import { short, xlm } from "../recovery/ledger.mjs";
+import { needed } from "./actions.mjs";
 import { Share } from "./share.jsx";
-import { parse } from "./protocol.mjs";
+import { parse, total } from "./protocol.mjs";
 
 const time = (t) => new Date(t * 1000).toUTCString().slice(5, 25) + " UTC";
-const clockText = (s) =>
-  Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+const two = (n) => String(n).padStart(2, "0");
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+export function clockText(s) {
+  const days = Math.floor(s / 86400),
+    hours = Math.floor((s % 86400) / 3600),
+    minutes = Math.floor((s % 3600) / 60);
+  if (days) return plural(days, "day") + " " + plural(hours, "hour");
+  if (hours) return `${hours}:${two(minutes)}:${two(s % 60)}`;
+  return `${minutes}:${two(s % 60)}`;
+}
 const count = (p, state) =>
   p.rows?.filter((r) => r.state === state).length ?? 0;
+const worth = (p, state) => short(p.price * BigInt(count(p, state))) + " XLM";
 
 export function punches(p) {
-  return [0, 1, 2].map((i) => {
+  return Array.from({ length: p?.visits ?? 3 }, (_, i) => {
     const state = p?.rows?.[i].state;
     if (state === "Paid") return { label: "Paid", mark: "paid" };
     if (state === "Recovered") return { label: "Recovered", mark: "back" };
@@ -30,8 +40,7 @@ export function punches(p) {
   });
 }
 function headline(p, role) {
-  const paid = count(p, "Paid"),
-    held = count(p, "Reserved"),
+  const held = count(p, "Reserved"),
     expired = p.now >= p.cutoff;
   if (p.externalTicket)
     return [
@@ -39,7 +48,7 @@ function headline(p, role) {
       "Its one-use ticket was claimed outside checkout, so nobody can fund it here. No visit money was locked.",
     ];
   if (!p.rows) {
-    if (p.now >= p.cutoff - 60)
+    if (p.now >= p.closes)
       return [
         "This offer expired",
         p.merged && p.reclaimed
@@ -49,17 +58,17 @@ function headline(p, role) {
     if (role === "provider")
       return [
         "Send the offer",
-        "Your customer opens this link and locks 6 XLM. This page updates when the payment confirms.",
+        `Your customer opens this link and locks ${short(total(p))} XLM. This page updates when the payment confirms.`,
       ];
     return [
       "Review the offer",
-      "Lock 6 XLM for three visits. The provider is paid for one visit at a time, only when you both sign.",
+      `Lock ${short(total(p))} XLM for ${plural(p.visits, "visit")}. The provider is paid for one visit at a time, only when you both sign.`,
     ];
   }
   if (!held)
     return [
       "Every visit is settled",
-      `${paid * 2} XLM went to the provider and ${count(p, "Recovered") * 2} XLM returned to the customer, before the network fee.`,
+      `${worth(p, "Paid")} went to the provider and ${worth(p, "Recovered")} returned to the customer, before the network fee.`,
     ];
   if (role === "provider")
     return expired
@@ -68,16 +77,16 @@ function headline(p, role) {
           "Unpaid visits now belong to the customer. You can close the joint account and take back your deposit.",
         ]
       : [
-          paid * 2 + " XLM earned",
-          `${held * 2} XLM is funded for the remaining visits. Collect each one at check-in, before you start.`,
+          worth(p, "Paid") + " earned",
+          `${worth(p, "Reserved")} is funded for the remaining visits. Collect each one at check-in, before you start.`,
         ];
   return expired
     ? [
-        held * 2 + " XLM to take back",
+        worth(p, "Reserved") + " to take back",
         "The deadline passed. You can claim the unused visits alone, without the provider or this page.",
       ]
     : [
-        held * 2 + " XLM unspent",
+        worth(p, "Reserved") + " unspent",
         "Each visit needs both signatures until the deadline. After that, only you can claim what is left.",
       ];
 }
@@ -102,13 +111,10 @@ export function Offer(props) {
       </div>
       <Facts
         rows={[
-          ["Paid to provider", count(p, "Paid") * 2 + " XLM"],
+          ["Paid to provider", worth(p, "Paid")],
           count(p, "Recovered")
-            ? ["Back with the customer", count(p, "Recovered") * 2 + " XLM"]
-            : [
-                "Held on Stellar for unused visits",
-                count(p, "Reserved") * 2 + " XLM",
-              ],
+            ? ["Back with the customer", worth(p, "Recovered")]
+            : ["Held on Stellar for unused visits", worth(p, "Reserved")],
           open
             ? [
                 "Recovery opens in",
@@ -118,8 +124,14 @@ export function Offer(props) {
         ]}
       />
       <Stack>
+        {!p.rows && p.cutoff - p.now > 7 * 86400 && (
+          <Alert color="orange" title="Testnet can be reset">
+            Stellar wipes Testnet a few times a year. This offer and its
+            balances would disappear with it. Only test tokens are at stake.
+          </Alert>
+        )}
         {p.version === 1 && <Alert>Archived offer · read only</Alert>}
-        {!address && p.version === 2 && unfinished(p) && (
+        {!address && p.version >= 2 && unfinished(p) && (
           <Button size="lg" color={ink} onClick={onConnect}>
             Connect Varial
           </Button>
@@ -130,7 +142,7 @@ export function Offer(props) {
             but not sign.
           </Alert>
         )}
-        {p.version === 2 && <NextStep {...props} />}
+        {p.version >= 2 && <NextStep {...props} />}
         <Details p={p} />
       </Stack>
     </>
@@ -138,7 +150,7 @@ export function Offer(props) {
 }
 function NextStep(props) {
   const { p, role, act, blocked, lab, onSwitch, link } = props;
-  if (p.externalTicket || (!p.rows && p.now >= p.cutoff - 60))
+  if (p.externalTicket || (!p.rows && p.now >= p.closes))
     return <Returns {...props} />;
   if (!p.rows) {
     if (role === "provider")
@@ -161,12 +173,13 @@ function NextStep(props) {
             even if the service falls through.
           </Alert>
           <Button size="lg" color={ink} disabled={blocked} onClick={act.lock}>
-            Lock 6 XLM
+            Lock {short(total(p))} XLM
           </Button>
           <Text size="sm" className="quiet">
-            Keep another {xlm(6n * p.reserve).replace(/\.?0+$/, "")} XLM
-            available as a temporary network reserve. Fee at most 0.0004 XLM.
-            Funding closes one minute before recovery opens.
+            Your wallet needs {short(needed(p))} XLM available.{" "}
+            {short(2n * BigInt(p.visits) * p.reserve)} XLM of that is a
+            temporary network reserve, released as visits are paid or recovered.
+            Fund this offer before {time(p.closes)}.
           </Text>
         </>
       )
@@ -252,8 +265,9 @@ function Approve({ p, act, blocked, raw, lab, onSwitch, onDecline }) {
           color="grape"
           title={"Ready to start visit " + (index + 1) + "?"}
         >
-          Paying sends 2 XLM to the provider now. You can’t take this visit back
-          here, even if the service falls through. Your other visits stay yours.
+          Paying sends {short(p.price)} XLM to the provider now. You can’t take
+          this visit back here, even if the service falls through. Your other
+          visits stay yours.
         </Alert>
         <Button
           size="lg"
@@ -261,7 +275,7 @@ function Approve({ p, act, blocked, raw, lab, onSwitch, onDecline }) {
           disabled={blocked}
           onClick={() => act.approve(id)}
         >
-          Pay 2 XLM now
+          Pay {short(p.price)} XLM now
         </Button>
         <Button size="lg" variant="light" onClick={onDecline}>
           Leave unpaid
@@ -276,8 +290,8 @@ function Approve({ p, act, blocked, raw, lab, onSwitch, onDecline }) {
     <>
       {settled >= 0 && p.rows[settled].state === "Paid" ? (
         <Alert color="teal" title={"Visit " + (settled + 1) + " paid"}>
-          2 XLM reached the provider, who can see it on their own screen.{" "}
-          <Receipt hash={p.rows[settled].hash} />
+          {short(p.price)} XLM reached the provider, who can see it on their own
+          screen. <Receipt hash={p.rows[settled].hash} />
         </Alert>
       ) : (
         raw && (
@@ -350,7 +364,9 @@ function Details({ p }) {
         <Accordion.Panel>
           <Stack gap="xs">
             <Line label="Provider setup" hash={p.setup} />
-            {p.funding && <Line label="6 XLM funded" hash={p.funding} />}
+            {p.funding && (
+              <Line label={short(total(p)) + " XLM funded"} hash={p.funding} />
+            )}
             {p.rows?.map((r, i) => (
               <Line
                 key={r.id}
@@ -388,6 +404,7 @@ function Details({ p }) {
                 </Text>
               </div>
             ))}
+            {!p.rows && <Text size="sm">Funding closes {time(p.closes)}</Text>}
             <Text size="sm">Recovery opens {time(p.cutoff)}</Text>
             <Text size="sm">
               Last checked at ledger {p.ledger}, {time(p.now)}

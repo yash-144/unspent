@@ -1,9 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Accordion,
   Anchor,
   Button,
   Divider,
+  Group,
+  NumberInput,
   SegmentedControl,
   Select,
   Stack,
@@ -12,7 +14,8 @@ import {
 } from "@mantine/core";
 import { StrKey } from "@stellar/stellar-sdk";
 import { Facts, ink } from "../src/ui.jsx";
-import { services } from "./protocol.mjs";
+import { closing, limits, services, total } from "./protocol.mjs";
+import { short } from "../recovery/ledger.mjs";
 import { Share } from "./share.jsx";
 
 export function Welcome({ busy, onPractice, onConnect }) {
@@ -47,19 +50,59 @@ export function Welcome({ busy, onPractice, onConnect }) {
     </>
   );
 }
-export function Start({ address, busy, last, lab, role, onRole, onCreate }) {
+// Whole cents only, so the price fits the offer's public memo exactly.
+function toStroops(text) {
+  const m = /^(\d{1,4})(?:\.(\d{1,2}))?$/.exec(String(text));
+  return m ? BigInt(m[1] + (m[2] ?? "").padEnd(2, "0")) * 100000n : 0n;
+}
+const span = (s) =>
+  s >= 7200 ? Math.round(s / 3600) + " hours" : Math.round(s / 60) + " minutes";
+const day = (ms) =>
+  new Date(ms).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+export function Start({
+  address,
+  busy,
+  offers,
+  lab,
+  role,
+  onRole,
+  onCreate,
+  onPreview,
+}) {
   const [service, setService] = useState("0"),
     [customer, setCustomer] = useState(
       lab ? lab.keys.customer.publicKey() : "",
     ),
-    [duration, setDuration] = useState(lab ? "240" : "600");
+    [until, setUntil] = useState(lab ? "240" : "days"),
+    [days, setDays] = useState(30),
+    [visits, setVisits] = useState(3),
+    [amount, setAmount] = useState("2");
   const invalid =
     customer && !StrKey.isValidEd25519PublicKey(customer)
       ? "Paste the full public address. It starts with G."
       : customer === address
         ? "The customer needs a different wallet."
         : null;
-  const provider = role === "provider";
+  const provider = role === "provider",
+    duration = until === "days" ? days * 86400 : Number(until),
+    price = toStroops(amount),
+    badVisits = !(
+      Number.isInteger(visits) &&
+      visits >= 1 &&
+      visits <= limits.visits
+    ),
+    badPrice = !(price >= limits.minPrice && price <= limits.maxPrice),
+    badDays =
+      until === "days" &&
+      !(Number.isInteger(days) && days >= 1 && days <= limits.days),
+    ready = !badVisits && !badPrice && !badDays;
+  useEffect(() => {
+    if (ready) onPreview({ service: Number(service), visits, price });
+  }, [ready, service, visits, price]);
   return (
     <>
       {!lab && (
@@ -74,10 +117,10 @@ export function Start({ address, busy, last, lab, role, onRole, onCreate }) {
           ]}
         />
       )}
-      <h1>{provider ? "Offer three visits" : "Ask for an offer"}</h1>
+      <h1>{provider ? "Create an offer" : "Ask for an offer"}</h1>
       <Text size="lg" className="quiet">
         {provider
-          ? "Your customer funds all three up front. You collect 2 XLM at each check-in, before you start."
+          ? "Your customer funds every visit up front. You collect one at each check-in, before you start."
           : lab
             ? "The provider creates the offer first. Switch to the provider side to make one."
             : "Send your wallet address to the provider. They will reply with an offer link to open here."}
@@ -112,32 +155,95 @@ export function Start({ address, busy, last, lab, role, onRole, onCreate }) {
             readOnly={!!lab}
             onChange={(e) => setCustomer(e.target.value.trim())}
           />
+          <Group grow align="start">
+            <NumberInput
+              label="Visits"
+              min={1}
+              max={limits.visits}
+              allowDecimal={false}
+              value={visits}
+              onChange={setVisits}
+              error={badVisits && `1 to ${limits.visits}`}
+            />
+            <NumberInput
+              label="Price per visit"
+              suffix=" XLM"
+              min={0.1}
+              max={9999.99}
+              decimalScale={2}
+              allowNegative={false}
+              value={amount}
+              onChange={(v) => setAmount(String(v))}
+              error={badPrice && "0.10 to 9999.99 XLM"}
+            />
+          </Group>
           <Select
             label="Time until recovery opens"
             data={[
+              { label: "Choose days", value: "days" },
               { label: "10 minutes", value: "600" },
               { label: "4 minutes", value: "240" },
               { label: "3 minutes · quick test", value: "180" },
             ]}
-            value={duration}
-            onChange={setDuration}
+            value={until}
+            onChange={setUntil}
             allowDeselect={false}
           />
+          {until === "days" && (
+            <NumberInput
+              label="Days"
+              description={
+                lab
+                  ? "Practice keys disappear with this tab. Pick minutes instead to try recovery."
+                  : "The customer can take back unpaid visits after this."
+              }
+              min={1}
+              max={limits.days}
+              allowDecimal={false}
+              value={days}
+              onChange={setDays}
+              error={badDays && `1 to ${limits.days} days`}
+            />
+          )}
+          {ready && (
+            <Facts
+              rows={[
+                ["Customer locks", short(total({ price, visits })) + " XLM"],
+                ["Offer open for", span(closing(0, duration))],
+                ...(until === "days"
+                  ? [["Recovery opens", day(Date.now() + duration * 1000)]]
+                  : []),
+              ]}
+            />
+          )}
           <Button
             size="lg"
             color={ink}
-            disabled={!!busy || !customer || !!invalid}
+            disabled={!!busy || !customer || !!invalid || !ready}
             onClick={() =>
               onCreate({
                 customer,
                 service: Number(service),
-                duration: Number(duration),
+                duration,
+                visits,
+                price,
               })
             }
           >
             Sign offer
           </Button>
-          {last && <Anchor href={"#" + last}>Open my last offer</Anchor>}
+          {offers.length > 0 && (
+            <Stack gap="xs">
+              <Text fw={700}>Your offers in this browser</Text>
+              {offers.map((o) => (
+                <Anchor key={o.hash} href={"#" + o.hash}>
+                  {o.visits
+                    ? `${services[o.service]} · ${o.visits} × ${short(o.price)} XLM · ${day(o.opens)}`
+                    : "Offer " + o.hash.slice(0, 8)}
+                </Anchor>
+              ))}
+            </Stack>
+          )}
           <Accordion variant="contained">
             <Accordion.Item value="costs">
               <Accordion.Control>What you set aside</Accordion.Control>
@@ -151,9 +257,10 @@ export function Start({ address, busy, last, lab, role, onRole, onCreate }) {
                   ]}
                 />
                 <Text size="sm">
-                  The deposit comes back after expiry, less a network fee. The
-                  ticket reserve is released when the customer funds the pass,
-                  or when you reclaim an unsold offer.
+                  You can take the deposit back once recovery opens, even if
+                  nobody buys, less a network fee. With a long deadline it stays
+                  locked until then. The ticket reserve is released when the
+                  customer funds the pass, or when you reclaim an unsold offer.
                 </Text>
               </Accordion.Panel>
             </Accordion.Item>

@@ -55,7 +55,10 @@ async function setup() {
       customer: customer.publicKey(),
       joint: joint.publicKey(),
       service: 0,
+      visits: 3,
+      price: 20000000n,
       cutoff: now + 100,
+      closes: now + 40,
       maxLedger: ledger + 12,
     },
     next(await load(provider)),
@@ -75,7 +78,7 @@ const sponsored = (inner, ...signers) => {
 };
 // Signs the same claim as reclaimTicket from any account, without its time bounds.
 async function claim(who, ticket) {
-  const p = { provider: who.publicKey(), cutoff: 60, ticket };
+  const p = { provider: who.publicKey(), closes: 1, ticket };
   return reclaimTicket(p, next(await load(who)));
 }
 
@@ -116,7 +119,7 @@ await rejected(
   customer,
 );
 
-await until(a.cutoff - 60);
+await until(a.closes);
 await rejected(
   "stranger claims expired ticket",
   await claim(stranger, a.ticket),

@@ -34,7 +34,7 @@ async function receipt(hash, ...signers) {
   };
 }
 async function verifyClosure(pack) {
-  assert.equal(pack.version, 2);
+  assert.ok(pack.version >= 2);
   assert.equal(pack.merged, digest(mergeReserve(pack)));
   const closed = await receipt(pack.merged);
   assert.ok(closed.time >= pack.cutoff);
@@ -87,7 +87,7 @@ assert.equal(
   digest(reclaimTicket(expired, ticket.t.sequence)),
   expired.reclaimed,
 );
-assert.ok(ticket.time >= expired.cutoff - 60);
+assert.ok(ticket.time >= expired.closes);
 await verifyClosure(expired);
 console.log(
   "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 18 receipts match.",

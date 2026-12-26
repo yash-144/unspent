@@ -10,6 +10,9 @@ import { horizon, stroops } from "../demo/terms.mjs";
 
 export const network = new Horizon.Server(horizon);
 export const feeCap = 1000n;
+export const maxClaims = 20;
+// For people. Drops trailing zeros but never rounds.
+export const short = (n) => xlm(n).replace(/\.?0+$/, "");
 export function xlm(n) {
   const value = BigInt(n);
   return (
@@ -116,10 +119,10 @@ export async function prepare(address, selection, server = network) {
   if (
     !StrKey.isValidEd25519PublicKey(address) ||
     !selection.length ||
-    selection.length > 3 ||
+    selection.length > maxClaims ||
     new Set(selection.map((r) => r.id)).size !== selection.length
   )
-    throw Error("Select one to three distinct balances.");
+    throw Error(`Select 1 to ${maxClaims} distinct balances.`);
   const ledger = await latest(server);
   const current = await Promise.all(
     selection.map(async (old) => {

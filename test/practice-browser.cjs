@@ -7,6 +7,12 @@ const { chromium } = require("playwright-core"),
 const base = process.env.BASE || "http://127.0.0.1:4175/",
   shots = process.env.SHOTS,
   width = Number(process.env.WIDTH || 390);
+// PACKAGE=10x40.5x30 sells ten visits at 40.5 XLM over 30 days. The run then
+// stops after one payment, because its deadline is a month away.
+const [visits, price, days] = (process.env.PACKAGE || "3x2")
+  .split("x")
+  .map(Number);
+const xlm = (n) => String(n * price) + " XLM";
 
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -46,7 +52,17 @@ const base = process.env.BASE || "http://127.0.0.1:4175/",
     await title("Prepay for three. Keep what you don’t use.");
     await stage("welcome");
     await click("Try it with practice wallets");
-    await title("Offer three visits");
+    await title("Create an offer");
+    if (days) {
+      await p.getByLabel("Visits").fill(String(visits));
+      await p.getByLabel("Price per visit").fill(String(price));
+      await p
+        .getByRole("combobox", { name: "Time until recovery opens" })
+        .click();
+      await p.getByText("Choose days", { exact: true }).click();
+      await p.getByLabel("Days", { exact: true }).fill(String(days));
+      await p.getByText(xlm(visits), { exact: true }).waitFor();
+    }
     await stage("create");
     await click("Sign offer");
     await title("Send the offer");
@@ -54,27 +70,40 @@ const base = process.env.BASE || "http://127.0.0.1:4175/",
     await click("Continue as customer");
     await title("Review the offer");
     await stage("review");
-    await click("Lock 6 XLM");
-    await title("6 XLM unspent");
+    await click("Lock " + xlm(visits));
+    await title(xlm(visits) + " unspent");
     await stage("funded");
     // Practice keys and the active side survive a reload.
     await p.reload();
-    await title("6 XLM unspent");
+    await title(xlm(visits) + " unspent");
     await click("Continue as provider");
     await click("Request check-in 1");
     await p.getByLabel("Signed visit link").waitFor();
     await stage("requested");
     await click("Continue as customer");
-    await button("Pay 2 XLM now").waitFor();
+    await button("Pay " + xlm(1) + " now").waitFor();
     await stage("approve");
     await click("Leave unpaid");
-    await title("6 XLM unspent");
+    await title(xlm(visits) + " unspent");
     await p.goBack();
-    await click("Pay 2 XLM now");
-    await title("4 XLM unspent");
+    await click("Pay " + xlm(1) + " now");
+    await title(xlm(visits - 1) + " unspent");
     await p.getByText("Visit 1 paid").waitFor();
     await stage("paid");
     const offer = p.url().split("~")[0];
+    if (days) {
+      await p.getByText(/^(\d+ days? \d+ hours?|\d+:\d\d:\d\d)$/).waitFor();
+      // The provider can find this offer again from the home page.
+      await p.getByText("Provider", { exact: true }).first().click();
+      await p.goto(base);
+      await p.getByText("Your offers in this browser").waitFor();
+      await stage("offers");
+      await p.locator(`a[href="#${offer.split("#")[1]}"]`).click();
+      await title(xlm(1) + " earned");
+      assert.deepEqual(crashes, []);
+      console.log("PASSED", offer);
+      return;
+    }
     // The open page notices the deadline without a manual refresh.
     await p
       .getByRole("heading", { level: 1, name: "4 XLM to take back" })

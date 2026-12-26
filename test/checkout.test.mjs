@@ -7,7 +7,9 @@ import {
   Asset,
   StrKey,
   Networks,
+  Memo,
 } from "@stellar/stellar-sdk";
+import { stroops } from "../demo/terms.mjs";
 import {
   mergeReserve,
   reclaimTicket,
@@ -21,6 +23,9 @@ import {
   verifyJoint,
   signature,
   settled,
+  closing,
+  limits,
+  total,
   digest,
 } from "../checkout/protocol.mjs";
 const c = Keypair.random(),
@@ -36,7 +41,10 @@ const p = terms(
         joint: j.publicKey(),
         service: 1,
         maxLedger: 6457350,
+        visits: 3,
+        price: 20000000n,
         cutoff,
+        closes: cutoff - 60,
       },
       "100",
     ).toXDR(),
@@ -146,4 +154,81 @@ test("a sponsored fee does not hide the transaction it wraps", () => {
   assert.equal(digest(plain), digest(inner));
   assert.equal(digest(wrapped), digest(inner));
   assert.equal(wrapped.operations[0].balanceId, p.ticket);
+});
+
+const custom = (change = {}) =>
+  offer(
+    {
+      ...p,
+      version: undefined,
+      visits: 10,
+      price: 405000000n,
+      closes: cutoff - 86400,
+      ...change,
+    },
+    "100",
+  );
+test("price, visits and both deadlines survive the public memo", () => {
+  for (const [visits, price] of [
+    [1, limits.minPrice],
+    [10, 405000000n],
+    [limits.visits, limits.maxPrice],
+  ]) {
+    const t = custom({ visits, price, service: 2, cutoff: 9999999999 });
+    assert.ok(Buffer.from(t.memo.value).length <= 28);
+    const read = terms(parse(t.toXDR()));
+    assert.equal(read.visits, visits);
+    assert.equal(read.price, price);
+    assert.equal(read.closes, cutoff - 86400);
+    const funding = fund(read, "20");
+    assert.equal(funding.operations.length, visits + 1);
+    assert.equal(
+      funding.operations.slice(1).reduce((n, o) => n + stroops(o.amount), 0n),
+      total(read),
+    );
+  }
+});
+test("reject terms outside the published limits", () => {
+  for (const change of [
+    { visits: 0 },
+    { visits: 21 },
+    { visits: 2.5 },
+    { price: 0n },
+    { price: limits.minPrice - 100000n },
+    { price: limits.maxPrice + 100000n },
+    { price: 20000001n },
+    { closes: cutoff - 59 },
+  ])
+    assert.throws(
+      () => custom(change),
+      undefined,
+      JSON.stringify(Object.keys(change)),
+    );
+});
+test("reject a request at another price and misspelled terms", () => {
+  const q = terms(parse(custom().toXDR())),
+    first = fund(q, "20").getClaimableBalanceId(1);
+  const dearer = visit({ ...q, price: 415000000n }, first, "101");
+  dearer.sign(m);
+  assert.throws(() => approveRequest(q, first, dearer, "101", 1));
+  const rewrite = (memo) =>
+    TransactionBuilder.cloneFrom(parse(custom().toXDR()))
+      .addMemo(Memo.text(memo))
+      .build();
+  // Only one spelling of the same terms is accepted.
+  for (const memo of [
+    `U3/1/${cutoff}/10/40.5`,
+    `U3/1/${cutoff}/010/40.50`,
+    `U3/1/${cutoff}/10/040.50`,
+    `U3/1/${cutoff + 1}/10/40.50`,
+    `U3/1/${cutoff}/21/40.50`,
+    `U3/1/${cutoff}`,
+    `U4/1/${cutoff}/10/40.50`,
+  ])
+    assert.throws(() => terms(rewrite(memo)), undefined, memo);
+});
+test("long offers stop taking money within a day, short tests a minute early", () => {
+  assert.equal(closing(1000, 240), 1180);
+  assert.equal(closing(1000, 86400), 1000 + 43200);
+  assert.equal(closing(1000, 30 * 86400), 1000 + 86400);
 });

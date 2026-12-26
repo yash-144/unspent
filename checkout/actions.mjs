@@ -1,12 +1,13 @@
 // Builds, signs and submits each checkout step. Every step rereads the ledger
 // and rechecks eligibility, so a stale screen cannot authorize a transaction.
 import { Keypair } from "@stellar/stellar-sdk";
-import { network, spendable } from "../recovery/ledger.mjs";
+import { network, short, spendable } from "../recovery/ledger.mjs";
 import { sign } from "./wallet.mjs";
 import {
   approveRequest,
   check,
   clock,
+  closing,
   fund,
   mergeReserve,
   next,
@@ -14,10 +15,22 @@ import {
   parse,
   read,
   reclaimTicket,
+  total,
   visit,
 } from "./protocol.mjs";
 
-export async function createOffer({ address, customer, service, duration }) {
+// What the customer must have free to lock funds, in stroops.
+export const needed = (p) =>
+  total(p) + 1000n * BigInt(p.visits + 1) + 2n * BigInt(p.visits) * p.reserve;
+
+export async function createOffer({
+  address,
+  customer,
+  service,
+  duration,
+  visits,
+  price,
+}) {
   const account = await network.loadAccount(address),
     { now, reserve, ledger } = await clock();
   check(
@@ -31,7 +44,10 @@ export async function createOffer({ address, customer, service, duration }) {
       provider: address,
       joint: joint.publicKey(),
       service,
+      visits,
+      price,
       cutoff: now + duration,
+      closes: closing(now, duration),
       maxLedger: ledger + 12,
     },
     next(account),
@@ -43,25 +59,25 @@ export async function lockFunds(hash, address, quotedReserve) {
   const account = await network.loadAccount(address),
     p = await read(hash);
   check(
-    p.version === 2 &&
+    p.version >= 2 &&
       !p.reclaimed &&
       !p.externalTicket &&
       !p.rows &&
       p.customer === address &&
-      p.now < p.cutoff - 60,
+      p.now < p.closes,
     "Offer already funded or expired.",
   );
+  check(p.reserve === quotedReserve, "The network reserve changed. Refresh.");
   check(
-    p.reserve === quotedReserve &&
-      spendable(account, p.reserve) >= 60004000n + 6n * p.reserve,
-    "Check reserve and spendable XLM.",
+    spendable(account, p.reserve) >= needed(p),
+    `This wallet needs ${short(needed(p))} XLM available to lock this pass.`,
   );
   return sign(fund(p, next(account)), address);
 }
 async function openVisit(hash, id) {
   const p = await read(hash);
   check(
-    p.version === 2 &&
+    p.version >= 2 &&
       p.now < p.cutoff &&
       p.rows?.some((r) => r.id === id && r.state === "Reserved"),
     "Visit unavailable.",
@@ -87,12 +103,12 @@ export async function approveVisit(hash, id, xdr, address) {
 export async function returnTicket(hash, address) {
   const p = await read(hash);
   check(
-    p.version === 2 &&
+    p.version >= 2 &&
       p.provider === address &&
       !p.rows &&
       !p.reclaimed &&
       !p.externalTicket &&
-      p.now >= p.cutoff - 60,
+      p.now >= p.closes,
     "Ticket unavailable. Refresh and check the receipts.",
   );
   const account = await network.loadAccount(p.provider);
@@ -102,7 +118,7 @@ export async function returnTicket(hash, address) {
 export async function returnReserve(hash) {
   const p = await read(hash);
   check(
-    p.version === 2 && !p.merged && p.now >= p.cutoff && p.ledger > p.maxLedger,
+    p.version >= 2 && !p.merged && p.now >= p.cutoff && p.ledger > p.maxLedger,
     "Refresh after expiry.",
   );
   // A missing destination would consume the authorization.

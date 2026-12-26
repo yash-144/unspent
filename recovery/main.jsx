@@ -27,6 +27,7 @@ import { signTransaction } from "@stellar/varial-sdk";
 import { Networks } from "@stellar/stellar-sdk";
 import {
   discover,
+  maxClaims,
   prepare,
   submit,
   xlm,
@@ -56,7 +57,8 @@ function App() {
     [receipt, setReceipt] = useState(null),
     [pending, setPending] = useState("");
   const entries = snapshot?.entries ?? [],
-    selected = entries.filter((e) => picked.includes(e.id));
+    selected = entries.filter((e) => picked.includes(e.id)),
+    ripe = entries.filter((e) => snapshot.time >= e.cutoff).slice(0, maxClaims);
   async function work(label, fn) {
     if (busy) return;
     setBusy(label);
@@ -280,8 +282,17 @@ function App() {
               ) : (
                 <Text size="sm">
                   Check each ID against your own records. Anyone can create a
-                  similar balance. Select up to three.
+                  similar balance. Select up to {maxClaims}.
                 </Text>
+              )}
+              {ripe.length > 1 && (
+                <Button
+                  variant="light"
+                  disabled={!!busy}
+                  onClick={() => pick(ripe.map((r) => r.id))}
+                >
+                  Select {ripe.length} available
+                </Button>
               )}
               {entries.map((r) => {
                 const available = snapshot.time >= r.cutoff,
@@ -295,7 +306,7 @@ function App() {
                         disabled={
                           !!busy ||
                           !available ||
-                          (!checked && picked.length >= 3)
+                          (!checked && picked.length >= maxClaims)
                         }
                         onChange={() =>
                           pick(
