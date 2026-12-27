@@ -66,6 +66,9 @@ export function punches(p) {
     return { label: state ?? "Visit " + (i + 1) };
   });
 }
+// The business deleted its wallet while the customer still had visits left.
+const gone = (p) =>
+  p.away && unit(p) === "USDC" && p.now < p.cutoff && unused(p).length > 0;
 function headline(p, role) {
   if (p.externalTicket)
     return [
@@ -105,7 +108,7 @@ function headline(p, role) {
     return p.automatic
       ? [
           role === "customer" ? `You got ${back} back` : `${back} went back`,
-          `The end date passed, so the money for ${plural(count(p, "Refunded"), "unused visit")} went to the customer by itself. Nobody had to sign or ask.`,
+          `The end date passed, so the money for ${plural(count(p, "Refunded"), "unused visit")} went to the customer by itself. ${p.away ? "The business had already closed its wallet, and that changed nothing." : "Nobody had to sign or ask."}`,
         ]
       : [
           "You both agreed to stop",
@@ -137,6 +140,16 @@ function headline(p, role) {
       : [
           `${back} is going back`,
           "The end date has passed. This refund was approved before the pass was bought, so nobody has to sign.",
+        ];
+  if (gone(p))
+    return role === "provider"
+      ? [
+          "This business is closed",
+          `Its wallet is gone from Stellar, so it can’t sign or send anything. The customer’s ${back} doesn’t depend on it.`,
+        ]
+      : [
+          worth(p, "Reserved") + " unspent",
+          "The business has closed its wallet, so you can’t use more visits here. You don’t have to do anything. After the end date, your money comes back by itself.",
         ];
   return role === "provider"
     ? [
@@ -263,13 +276,46 @@ function NextStep(props) {
         {stranded(p) && <Propose {...props} />}
       </>
     );
+  if (gone(p))
+    return (
+      lab &&
+      role === "provider" && (
+        <Button size="lg" color={ink} onClick={() => onSwitch("customer")}>
+          Continue as customer
+        </Button>
+      )
+    );
   return (
     <>
       {role === "provider" && !props.proposal && <Collect {...props} />}
       {role === "customer" && !props.proposal && <Approve {...props} />}
       <Propose {...props} />
       <Deposit {...props} />
+      {lab && role === "provider" && unit(p) === "USDC" && (
+        <Shutdown {...props} />
+      )}
     </>
+  );
+}
+function Shutdown({ act, blocked }) {
+  return (
+    <Stack gap={4} className="ending">
+      <Text fw={700}>What if this business shuts down?</Text>
+      <Text size="sm" className="quiet">
+        Try it. This deletes the demo business’s wallet from Stellar for good.
+        Then switch to the customer and watch the refund.
+      </Text>
+      <Button
+        variant="subtle"
+        color="red"
+        px={0}
+        justify="start"
+        disabled={blocked}
+        onClick={act.close}
+      >
+        Close this business
+      </Button>
+    </Stack>
   );
 }
 // Checks the wallet first, so nobody is asked to sign something that fails.

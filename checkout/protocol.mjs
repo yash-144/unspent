@@ -485,16 +485,18 @@ async function readPass(p) {
 // A closed wallet, or one that stopped accepting USDC, makes a payment fail.
 // Look before anything is sent, because each authorization works only once.
 async function obstacles(p) {
-  const ends = p.rows ? p.cutoff : p.closes;
-  if (p.now < ends && (!p.rows || unused(p).length)) return {};
-  const owed = p.price * BigInt(unused(p).length),
+  if (!p.rows && p.now < p.closes) return {};
+  // The customer only has to be able to receive once the refund can run.
+  const left = p.now >= p.cutoff ? unused(p).length : 0,
+    owed = p.price * BigInt(left),
     [business, customer] = await Promise.all([
       exists(p.provider),
       !owed || receives(p.customer, assetOf(p), owed),
     ]);
   return {
     away: !business,
-    blocked: !customer || (!separate(p) && !!p.rows && !business),
+    blocked:
+      !customer || (!separate(p) && !!p.rows && p.now >= p.cutoff && !business),
   };
 }
 export async function read(hash) {

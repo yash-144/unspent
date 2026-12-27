@@ -81,7 +81,9 @@ export function Welcome({ busy, onPractice, onConnect, onPreview }) {
         </Button>
         <Text size="sm" className="quiet">
           No wallet needed. You play both the business and the customer, with
-          test money. The demo wallets are deleted when you close this tab.
+          test money. You can even shut the business down halfway and see what
+          happens to the refund. The demo wallets are deleted when you close
+          this tab.
         </Text>
         <Divider label="Have a Varial test wallet?" />
         <Button
@@ -146,9 +148,10 @@ export function Story() {
         <section>
           <h3>Who sends the refund?</h3>
           <p>
-            Anyone can, and nobody has to sign. Opening the pass after the end
-            date is enough. The business has a reason to do it, because its
-            deposit can only come back after your refund is sent. If the
+            Nobody has to sign it, so anyone can send it. Our script looks for
+            refunds that are due day and night, and opening the pass after the
+            end date sends it too. The business has a reason to do it, because
+            its deposit can only come back after your refund is sent. If the
             business closes its wallet, your refund still works.
           </p>
         </section>

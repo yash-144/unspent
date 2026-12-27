@@ -34,6 +34,7 @@ import {
   sums,
   money,
   lessFee,
+  offline,
   validateSigned,
   reconcile,
 } from "./ledger.mjs";
@@ -73,7 +74,8 @@ function App() {
       setProblem(
         e?.response?.status === 404
           ? "We can’t find this wallet or payment. Refresh and try again."
-          : e?.message?.slice(0, 200) ||
+          : offline(e) ||
+              e?.message?.slice(0, 200) ||
               "That didn’t go through. Check your internet and your wallet.",
       );
     } finally {

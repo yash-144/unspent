@@ -10,6 +10,8 @@ const base = process.env.BASE || "http://127.0.0.1:4175/",
   width = Number(process.env.WIDTH || 390);
 // SERVICE=Appointments picks another service.
 // END=customer or END=provider ends the pass by agreement after one payment.
+// SHUTDOWN=1 deletes the demo business after one payment. The refund must still
+// arrive without it.
 // PACKAGE=10x40.5x30 sells ten visits at 40.5 USDC over 30 days. The run then
 // stops after one payment, because its deadline is a month away.
 const [visits, price, days] = (process.env.PACKAGE || "3x2")
@@ -28,8 +30,8 @@ const cost = (n) => String(n * price) + " USDC";
   p.on("pageerror", (e) => crashes.push(e.message));
   const button = (name) => p.getByRole("button", { name, exact: true });
   const click = (name) => button(name).click();
-  const title = (text) =>
-    p.getByRole("heading", { level: 1, name: text }).waitFor();
+  const title = (text, timeout) =>
+    p.getByRole("heading", { level: 1, name: text }).waitFor({ timeout });
   let n = 0;
   async function stage(label) {
     const wide = await p.evaluate(
@@ -140,6 +142,27 @@ const cost = (n) => String(n * price) + " USDC";
       await stage("offers");
       await p.locator(`a[href="#${offer.split("#")[1]}"]`).click();
       await title(cost(1) + " earned");
+      assert.deepEqual(crashes, []);
+      console.log("PASSED", offer);
+      return;
+    }
+    if (process.env.SHUTDOWN) {
+      await p
+        .getByLabel("Demo side")
+        .getByText("Business", { exact: true })
+        .click();
+      await click("Close this business");
+      await title("This business is closed");
+      assert.equal(await button("Ask for payment for visit 2").count(), 0);
+      await stage("shut");
+      await click("Continue as customer");
+      await p.getByText("The business has closed its wallet").waitFor();
+      await stage("left");
+      await title("You got 4 USDC back", 330000);
+      await p
+        .getByText("already closed its wallet, and that changed")
+        .waitFor();
+      await stage("refunded-anyway");
       assert.deepEqual(crashes, []);
       console.log("PASSED", offer);
       return;

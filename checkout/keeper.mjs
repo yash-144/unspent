@@ -1,22 +1,26 @@
 // Sends refunds that are due, for passes nobody has open. It holds no keys,
 // no database and no money. Offers are found through the public registry, and
-// each refund was authorized when its offer was made. Anyone can run it.
+// each refund was authorized when its offer was made. Anyone can run it, and
+// GitHub runs it on a schedule (.github/workflows/refunds.yml).
 //
 //   npm run keeper
 import { pathToFileURL } from "node:url";
-import { exists } from "./protocol.mjs";
+import { clock, exists } from "./core.mjs";
 import { settleAll } from "./refund.mjs";
 import { offers } from "./registry.mjs";
 
+const atOnce = 8;
 export async function sweep(log = console.log) {
-  const known = await offers(),
+  const [known, { now }] = await Promise.all([offers(), clock()]),
+    // Nothing can be due while an offer is still open for buying.
+    waiting = known.filter((o) => now >= o.closes),
     sent = [];
-  for (const { hash, joint } of known) {
-    // A pass is closed once its joint account is gone.
-    if (!(await exists(joint))) continue;
+  async function visit({ hash, joint }) {
     try {
+      // A pass is closed once its joint account is gone.
+      if (!(await exists(joint))) return;
       const settled = await settleAll(hash);
-      if (!settled.length) continue;
+      if (!settled.length) return;
       sent.push(hash);
       log("settled", hash, "with", ...settled);
     } catch (e) {
@@ -24,6 +28,11 @@ export async function sweep(log = console.log) {
       log("skipped", hash, e.message);
     }
   }
+  await Promise.all(
+    Array.from({ length: atOnce }, async () => {
+      while (waiting.length) await visit(waiting.shift());
+    }),
+  );
   log(`${known.length} offers checked, ${sent.length} settled`);
   return sent;
 }

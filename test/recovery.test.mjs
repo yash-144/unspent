@@ -11,6 +11,7 @@ import {
   classify,
   lessFee,
   money,
+  offline,
   reconcile,
   pages,
   prepare,
@@ -225,4 +226,11 @@ test("uncertain claim stays locked until receipt or ledger expiry", async () => 
   ]);
   result.hash = "other";
   await assert.rejects(reconcile(intent, server), /receipt/);
+});
+
+test("a busy or unreachable server is explained, and other errors are not", () => {
+  assert.match(offline({ response: { status: 429 } }), /busy/);
+  assert.match(offline(new TypeError("Failed to fetch")), /reach Stellar/);
+  assert.equal(offline({ response: { status: 404 } }), undefined);
+  assert.equal(offline(Error("Select 1 to 20")), undefined);
 });

@@ -16,6 +16,17 @@ export const usdc = new Asset(
   "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
 );
 const units = { native: "XLM", [usdc.toString()]: "USDC" };
+// Explains a request that never got an answer, or was turned away because this
+// connection made too many. Returns undefined for any other error.
+export function offline(e) {
+  if (e?.response?.status === 429)
+    return "Stellar’s test server is busy. Wait a minute, then try again.";
+  if (
+    !e?.response &&
+    /failed to fetch|network ?error|load failed/i.test(e?.message)
+  )
+    return "We can’t reach Stellar right now. Check your internet, wait a minute and try again.";
+}
 export const feeCap = 1000n;
 export const maxClaims = 20;
 // For people. Drops trailing zeros but never rounds.

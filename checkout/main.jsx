@@ -14,7 +14,7 @@ import { IconRefresh } from "@tabler/icons-react";
 import "@mantine/core/styles.css";
 import { Header, Pass, Receipt, theme } from "../src/ui.jsx";
 import "./style.css";
-import { network, short } from "../recovery/ledger.mjs";
+import { network, offline, short } from "../recovery/ledger.mjs";
 import { forget, remember, remembered } from "./history.mjs";
 import {
   endPractice,
@@ -45,6 +45,7 @@ function explain(e) {
   const code = e.response?.data?.extras?.result_codes?.transaction;
   if (code)
     return `Stellar said no (${code}). The payment didn’t go through. Refresh and try again.`;
+  if (offline(e)) return offline(e);
   if (e.response?.status === 404)
     return "We can’t find this offer or wallet on Stellar. Check that you copied the full link. Old offers are also removed when the test network is cleared.";
   return (
@@ -163,6 +164,7 @@ function App() {
     usdc: (amount) =>
       step("Getting test USDC", () => steps.getUsdc(address, amount))(),
     accept: step("Adding USDC to your wallet", () => steps.acceptUsdc(address)),
+    close: step("Closing the business", () => steps.closeBusiness(address)),
     approve: step("Paying the business", () =>
       steps.approveVisit(hash, raw, address),
     ),

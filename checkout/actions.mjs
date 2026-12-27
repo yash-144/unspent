@@ -10,6 +10,7 @@ import {
   usdc,
 } from "../recovery/ledger.mjs";
 import { stroops } from "../demo/terms.mjs";
+import { closeAccount } from "./closure.mjs";
 import { openRegistry } from "./registry.mjs";
 import { openLine, swapFor } from "./usdc.mjs";
 import { sign } from "./wallet.mjs";
@@ -23,6 +24,7 @@ import {
   closing,
   deposit,
   ending,
+  exists,
   next,
   nextVisit,
   offer,
@@ -61,6 +63,10 @@ export const getUsdc = async (address, amount) =>
 export const acceptUsdc = async (address) =>
   sign(await openLine(address), address);
 
+// Only offered in the demo.
+export const closeBusiness = async (address) =>
+  sign(await closeAccount(address), address);
+
 export async function createOffer({
   address,
   customer,
@@ -70,6 +76,10 @@ export async function createOffer({
   price,
   quick,
 }) {
+  check(
+    await exists(address),
+    "This wallet isn’t on Stellar. Add test XLM to it first. If you closed the demo business, leave the demo and start again.",
+  );
   await openRegistry();
   const account = await network.loadAccount(address),
     { now, reserve, ledger } = await clock();
