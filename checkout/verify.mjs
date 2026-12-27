@@ -109,7 +109,11 @@ async function verifyAutomatic(label, setup) {
   console.log("Two visits refunded by a transaction nobody signed.");
 }
 await verifyAutomatic(
-  "Automatic refund in USDC, two Varial wallets",
+  "Automatic refund in USDC, current format, two Varial wallets",
+  "b75799b302d35e36ccec31c6d4dab6717901a6aa897e7fbc385eb625da9d05cc",
+);
+await verifyAutomatic(
+  "Automatic refund in USDC, format 6, two Varial wallets",
   "751cd16bcb27a214f9dc2640f1e73d0569133b96dee5629a72988cf982b95974",
 );
 await verifyAutomatic(
@@ -156,7 +160,11 @@ async function verifyAgreed(label, setup) {
   assert.equal(p.rows.filter((r) => r.state === "Refunded").length, 9);
 }
 await verifyAgreed(
-  "Agreed ending in USDC, two Varial wallets",
+  "Agreed ending in USDC, current format, two Varial wallets",
+  "da907f7321abca3f3a7809e79d5ac4f9862d064c37f460cd492786fd69b03d8f",
+);
+await verifyAgreed(
+  "Agreed ending in USDC, format 6, two Varial wallets",
   "af72ee838eebe50e662c8b2eeeaa61b7d5c240f8f0ecd12657ababfd9ea92796",
 );
 await verifyAgreed(
@@ -184,5 +192,5 @@ assert.equal(
 assert.ok(ticket.time >= expired.closes);
 await verifyClosure(expired);
 console.log(
-  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 46 receipts match.",
+  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 55 receipts match.",
 );

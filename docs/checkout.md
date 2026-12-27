@@ -139,7 +139,20 @@ Formats 1 to 4 came before that. Passes from formats 2 to 4 can still be used to
 
 ## Varial extension run
 
-On December 27, 2026 UTC format 6, priced in USDC, ran with two Varial 5.55.0 wallets, each in its own browser profile with its own key. A person created and unlocked both. A script drove the pages and approved the Testnet prompts. Both profiles ran on one machine, against a local copy of the published build.
+On December 27, 2026 UTC the current format ran with two Varial 5.55.0 wallets, each in its own browser profile with its own key. A person created and unlocked both. A script drove the pages and approved the Testnet prompts. Both profiles ran on one machine, against a local copy of the published build.
+
+1. The provider signed an offer of three visits at 2 USDC and the customer signed the purchase.
+2. The customer cancelled the first payment in Varial and the visit stayed unpaid. They approved it on the second attempt.
+3. Nobody touched that pass again. After the end date the open page sent the refund and then the deposit, with no Varial prompt and no signature. The customer got 4 USDC and the provider 4.09983 XLM of the 4.10 XLM deposit.
+4. On a second pass of ten visits at 40.50 USDC, one was paid. The provider then offered to refund the rest and the customer agreed, both in Varial. 364.5 USDC went back.
+
+Automatic refund · [offer](https://horizon-testnet.stellar.org/transactions/b75799b302d35e36ccec31c6d4dab6717901a6aa897e7fbc385eb625da9d05cc) · [purchase](https://horizon-testnet.stellar.org/transactions/3414a0dd7e362cef40d4af75181780b4e78c3333bd2d3a817066775f619ba3c1) · [visit](https://horizon-testnet.stellar.org/transactions/d12312b303353b8139833cdf2c5cd423a7996cb155ce894709a53b695b0c30d4) · [refund nobody signed](https://horizon-testnet.stellar.org/transactions/23527495b32f0f292576b28a39137a49e955cc3169e82c7c0e6c5531ce5cb749) · [deposit nobody signed](https://horizon-testnet.stellar.org/transactions/0611de9e83cedcd01c2d225169b8f8f19d07b8b89a1c6306f19a2bab91c60f8c)
+
+Agreed ending · [offer](https://horizon-testnet.stellar.org/transactions/da907f7321abca3f3a7809e79d5ac4f9862d064c37f460cd492786fd69b03d8f) · [purchase](https://horizon-testnet.stellar.org/transactions/f93f5e574f227676a02af0e34e399cdf4c30ec06a84a25164eed6660b337c215) · [visit](https://horizon-testnet.stellar.org/transactions/b46ce0817d1eff71d066816f2da5f468896e8d4225d6bf7e74d672825ae11aaf) · [refund both signed](https://horizon-testnet.stellar.org/transactions/f93bb36193ff2d4505fbd91483620360e553bccc1f940aa083636e2ed8a1c55d)
+
+### Format 6, the first in USDC
+
+On December 27, 2026 UTC format 6 ran with two Varial 5.55.0 wallets, each in its own browser profile with its own key. A person created and unlocked both. A script drove the pages and approved the Testnet prompts. Both profiles ran on one machine, against a local copy of the published build.
 
 1. The provider signed an offer of three visits. The same signature set their wallet to accept USDC.
 2. The customer's wallet had never held USDC. They swapped test XLM for 6 USDC on the page, then signed the purchase.
