@@ -1,0 +1,25 @@
+# Sends the refunds that are due on Stellar Testnet, for passes nobody has
+# open. It uses no keys and no secrets, because every refund was approved
+# before its pass was bought. GitHub may start a run later than planned.
+name: Refunds
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: refunds
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      # The test network is sometimes busy, so try twice.
+      - run: npm run keeper || (sleep 60 && npm run keeper)
