@@ -14,10 +14,10 @@ Run `npm ci` once. In separate terminals start `npm run checkout` and `npm run r
 
 1. **Customer** — choose **Connect Varial**, then **I’m the customer**. Copy the **Wallet address** and send it to the provider.
 2. **Provider** — connect and keep **I’m the business** selected. Choose a service, paste the address into **Customer’s wallet address** and review **What it costs you**. Choose **Create offer**, then **Copy offer link**. Set the visits, price and time until recovery opens. The default is 30 days. Choose ten minutes to follow this walkthrough to the end.
-3. **Customer** — open the link, choose **Connect Varial** if asked and verify both addresses under **Addresses and dates** with the provider. Check the cutoff in UTC there. Choose **Lock 6 XLM** and review the wallet request. The button shows your package total. The page states when the offer closes.
+3. **Customer** — open the link, choose **Connect Varial** if asked and verify both addresses under **Addresses and dates** with the provider. Check the cutoff in UTC there. If the wallet has no test USDC, choose **Get 6 test USDC** first. It swaps test XLM on Stellar’s own exchange. Then choose **Lock 6 USDC** and review the wallet request. The button shows your package total. The page states when the offer closes.
 4. **Provider** — the open page rereads Stellar every ten seconds and shows when funding confirms. At the meeting, before providing service, choose **Ask for payment for visit 1**, sign and send the signed visit link. Keep the link private. Make one request at a time.
-5. **Customer** — open the request and check the visit. Choose **Not yet** if you are not ready. This closes the request locally. The same link can still be reopened. **Pay 2 XLM now** immediately releases this visit. Only unpaid visits remain recoverable. The provider must see this specific visit marked **Paid** and can check its receipt before starting. If the provider fails to deliver after payment, Unspent cannot reverse it.
-6. **Either side** — leave the pass open past the end date, or run `npm run keeper`. The unused visits go back to the customer and the deposit to the provider in one transaction that nobody signs. To test the fallback instead, close every pass page. One minute after the end date of a quick test, or a day after a longer one, open [recovery](http://127.0.0.1:4174) with the customer's wallet and choose **Take it back**.
+5. **Customer** — open the request and check the visit. Choose **Not yet** if you are not ready. This closes the request locally. The same link can still be reopened. **Pay 2 USDC now** immediately releases this visit. Only unpaid visits remain recoverable. The provider must see this specific visit marked **Paid** and can check its receipt before starting. If the provider fails to deliver after payment, Unspent cannot reverse it.
+6. **Either side** — leave the pass open past the end date, or run `npm run keeper`. The unused visits go back to the customer, then the deposit goes back to the provider. Nobody signs either transaction. To test the fallback instead, close every pass page. One minute after the end date of a quick test, or a day after a longer one, open [recovery](http://127.0.0.1:4174) with the customer's wallet and choose **Take it back**.
 
 The tab remembers the connected public address, so a reload does not require connecting again. Each signature rechecks the selected wallet.
 
@@ -28,13 +28,15 @@ The provider chooses these when creating an offer.
 | Term | Range |
 | --- | --- |
 | Visits | 1 to 20 |
-| Price per visit | 0.10 to 9999.99 test XLM |
+| Price per visit | 0.10 to 9999.99 test USDC |
 | End date after | 1 to 180 days, or 3, 4 or 10 minutes for a quick test |
 | Offer open for funding | Up to 24 hours, or half the deadline if that is shorter. Quick tests close a minute before recovery. |
 
-The offer transaction records them in its public memo. `U5/0/1801000000/10/40.50` means format 5, driving lessons, the deadline in Unix time, ten visits at 40.50 XLM. The page rebuilds the entire offer from those terms and compares hashes, so a changed price, count or date is rejected before anyone signs. The ledger then holds one balance per visit, each with that price and deadline.
+The offer transaction records them in its public memo. `U6/0/1801000000/10/40.50` means format 6, driving lessons, the deadline in Unix time, ten visits at 40.50 USDC. The page rebuilds the entire offer from those terms and compares hashes, so a changed price, count or date is rejected before anyone signs. The ledger then holds one balance per visit, each with that price and deadline.
 
-- The customer temporarily needs 1 XLM of network reserve per visit on top of the price. A ten-visit pass at 40.50 XLM needs 415 XLM available and returns 10 XLM of that as visits are paid or refunded. The customer pays no network fee, because the deposit covers it.
+- USDC is [Circle’s test token](https://developers.circle.com/stablecoins/usdc-contract-addresses), issued by `GBBD47IF…LLFLA5`. The page checks the issuer, so another token called USDC is refused.
+- The customer also needs 1 XLM of network reserve per visit. A ten-visit pass at 40.50 USDC needs 405 USDC and 10 XLM, and the XLM comes back as visits are paid or refunded. The customer pays no network fee, because the deposit covers it.
+- Making an offer also sets the provider’s wallet to accept USDC, which reserves 0.5 XLM.
 - An unsold offer returns the deposit as soon as it closes, at most a day after it was made. A pass with every visit paid returns it at once.
 - The browser that created an offer lists it on the home page. Only public terms are stored. Clearing site data removes the list, so save the link too.
 - Stellar resets Testnet two to four times a year. A long package can disappear with it.
@@ -45,52 +47,61 @@ Every transaction of a pass is issued by its joint account. The sequence numbers
 
 | Transaction | When it can run | Who signs | What it does |
 | --- | --- | --- | --- |
-| Offer | Now | Provider and the joint key, which is then disabled | Creates the joint account and authorizes the three below |
-| Purchase | Until the offer closes | Customer | Creates one balance per visit and cancels the release |
+| Offer | Now | Provider and the joint key, which is then disabled | Creates the joint account and authorizes the purchase, the release and the full refund |
+| Purchase | Until the offer closes | Customer | Creates one balance per visit, cancels the release and authorizes the deposit return |
 | Release | After the offer closes, if nobody bought | Nobody | Returns the deposit |
-| Visit | Before the end date | Provider and customer | Pays one visit, cancels the current settlement and authorizes a smaller one |
-| Settlement | From the end date, or at once when every visit is paid | Nobody | Returns unused visits to the customer and the deposit to the provider |
-| Early ending | Before the end date | Provider and customer | The same, sooner |
+| Visit | Before the end date | Provider and customer | Pays one visit, cancels the current refund and authorizes a smaller one |
+| Refund | From the end date | Nobody | Returns unused visits to the customer. Nothing in it involves the provider |
+| Deposit return | After the refund was sent, or at once when every visit is paid | Nobody | Returns the deposit to the provider |
+| Early ending | Before the end date | Provider and customer | Both, sooner, in one transaction |
 
-**Why it can be known in advance.** A balance ID depends on the account, sequence number and position of the operation that creates it. The purchase is issued by the joint account at a fixed sequence, so all the IDs exist on paper before the customer pays. The joint account is created before ledger M, so it starts below sequence M × 2³². The purchase and the release both use that number, which means only one of them can ever run. Visits use the numbers after it. The settlement uses M × 2³² + 1000 with a [minimum sequence precondition](https://developers.stellar.org/docs/learn/fundamentals/transactions/operations-and-transactions), so it runs from wherever the pass stopped, and never before the purchase.
+**Why it can be known in advance.** A balance ID depends on the account, sequence number and position of the operation that creates it. The purchase is issued by the joint account at a fixed sequence, so all the IDs exist on paper before the customer pays. The joint account is created before ledger M, so it starts below sequence M × 2³². The purchase and the release both use that number, which means only one of them can ever run. Visits use the numbers after it. The refund uses M × 2³² + 1000 with a [minimum sequence precondition](https://developers.stellar.org/docs/learn/fundamentals/transactions/operations-and-transactions), so it runs from wherever the pass stopped, and never before the purchase.
 
-**What it cannot do.** Its amounts and destinations are fixed by its hash. Changing any byte makes it a different transaction that nothing authorized. Visits stop one second before the settlement can start.
+**What it cannot do.** Its amounts and destinations are fixed by its hash. Changing any byte makes it a different transaction that nothing authorized. Visits stop one second before the refund can start.
+
+**Refund first, deposit second.** The deposit return uses M × 2³² + 1001 and has no minimum sequence, so Stellar accepts it only straight after number 1000, which belongs to the refund. The provider can’t get the deposit out first, and a provider who has deleted their account holds up nothing but their own deposit. If they open the account again, the deposit still arrives by itself.
+
+**USDC only passes through.** An account can’t be closed while it holds a token. If the joint account were open to USDC all the time, a stranger could send it 0.0000001 USDC and lock the deposit in. So every step opens the account to USDC, uses it and closes it again inside one transaction. Between transactions Stellar refuses any USDC sent there.
 
 **Who sends it.** Any open pass page, without a wallet. [The keeper](../checkout/keeper.mjs) covers passes nobody has open. Each offer sends one stroop to a [registry address](../checkout/registry.mjs) derived from a hash, so nobody holds its key, and the keeper reads the offers from there. It is not running on a schedule. Someone has to start it.
 
-**What happens if it fails.** A pre-authorized transaction works once, even when it fails. The page and the keeper first check that both accounts still exist. If someone broadcasts it anyway while one is closed, the customer claims alone after the fallback date, and the deposit then needs both signatures. A customer who claims alone before the settlement was sent has the same effect on the deposit, so the provider has at least a day to send it.
+**What happens if it fails.** A pre-authorized transaction works once, even when it fails. The refund can only fail if the customer’s own wallet can’t take it, because it was closed or stopped accepting USDC. The page and the keeper check that first and wait, and the page offers the customer a button to accept USDC again. If a stranger sends it anyway, or a day passes, the customer claims alone. The failed attempt has used its sequence number, so the deposit return becomes valid. The provider never needs the customer’s signature for it.
 
 ### Attacks tried on Testnet
 
-`npm run test:refund` runs eight scenarios in about three minutes, with real transactions and disposable accounts.
+`npm run test:refund` runs eleven scenarios in about three minutes, with real transactions and disposable accounts.
 
 - Stellar refused the refund before the end date, a visit signed by only the provider, and a purchase after the offer closed.
 - After a visit was paid, the earlier refund for the full amount was refused.
-- A pass was settled by the keeper with no signature. The customer received exactly two visits and their reserves, with no fee · [offer](https://horizon-testnet.stellar.org/transactions/ff6569b341e797a415acb37a3e6f9bc8717c01ff18e0785e607ef298da717398) · [purchase](https://horizon-testnet.stellar.org/transactions/0cea833528694789bca32cf6a1b20ff16524aabe07b523d5acaf320db3a1c7ac) · [visit](https://horizon-testnet.stellar.org/transactions/ae372248a38abaee5adae0faa27cb99f3e77a4b7f255bb1cbdfc7d44bf6c102d) · [refund](https://horizon-testnet.stellar.org/transactions/1da001198b14fa825523bd7f129572e690b0ce371c813608a8aa1a159be202eb)
-- The same sweep found a pass that an earlier test had crashed and abandoned, and [refunded it too](https://horizon-testnet.stellar.org/transactions/d4f45b3c312abe88da9d52a528ad6773212e0fcfaa7f581a043da59a97f19539).
-- Nineteen unused visits were refunded in one transaction · [offer](https://horizon-testnet.stellar.org/transactions/67d53cd9c1721795f4da4bd8ff754cb14d0741974f4dcc805ba59d31e5828ce8)
-- A provider closed their account and the refund was forced through while it could only fail. The customer still recovered alone, and both sides then [freed the deposit](https://horizon-testnet.stellar.org/transactions/6f73854eb2e56f25e6bfb41474f98f5c8cf52225a85fc8532a64bf1573c91b0b).
+- The deposit return was refused while the refund had not been sent.
+- **A provider deleted their account before the end date and the refund still arrived, on time and unsigned.** Later they opened the account again and the deposit followed · [offer](https://horizon-testnet.stellar.org/transactions/dd649687e669cd1efcd80cfec8ef6e8e20e194537192504c60cec3355d982e38) · [account deleted](https://horizon-testnet.stellar.org/transactions/c54dfd3c69518512a621f3950d0a4a6c4e60ea428d360b2495ecbab214c34938) · [refund](https://horizon-testnet.stellar.org/transactions/1f98148d2d9a61d40ba847cc61acfd6d174c2e7d5f4ade78c875e1eb0d1be4f6) · [deposit](https://horizon-testnet.stellar.org/transactions/f46737f17ae80caeab0a2489400f904eeced93153b15ca064c3370004fd0f170)
+- A stranger’s USDC payment to the joint account was refused.
+- A customer’s wallet stopped accepting USDC. The refund waited and went out once it was turned back on.
+- A customer claimed alone, from a wallet that had removed USDC. The deposit [came back without their signature](https://horizon-testnet.stellar.org/transactions/3822ace69595ec80c75c74b70915fed6204910c0f709e73cbbeeeaa9f015ee5d).
+- A pass was settled by the keeper with no signature. The customer received exactly two visits in USDC and their reserves, with no fee · [offer](https://horizon-testnet.stellar.org/transactions/0a1f744eb027fb801208119e1c3b1e70015ad7c20fabcb8832607c41a6e9d242) · [purchase](https://horizon-testnet.stellar.org/transactions/79c79b59bbca0267bdea509354289019cd53e1ca4cb9307d88890470279b1d90) · [visit](https://horizon-testnet.stellar.org/transactions/c3513f2becc1154f51e8b9434d62c2301e18deeadd1706fd641641bbb39bb09e) · [refund](https://horizon-testnet.stellar.org/transactions/3a3acdea511d72a050b98c7f656596f7fe1a9a0916cf856e43bbc444581d8c71)
+- An earlier sweep, in format 5, found a pass that a test had crashed and abandoned, and [refunded it too](https://horizon-testnet.stellar.org/transactions/d4f45b3c312abe88da9d52a528ad6773212e0fcfaa7f581a043da59a97f19539).
+- Nineteen unused visits were refunded in one transaction · [refund](https://horizon-testnet.stellar.org/transactions/7460f1fa89f0011e852b378ef189e752289cc90999ced828c127bd39157c3a05)
 - Three customers held a request each while the provider made another payment. All three links still worked, in reverse order.
 
 A refund after a month or more has not been observed. These runs used end dates under two minutes.
 
 ## Where the money goes
 
-Amounts below are for the default package of three visits at 2 XLM.
+Amounts below are for the default package of three visits at 2 USDC.
 
-| Stage | Test XLM committed | Paid by |
+| Stage | What moves | Paid by |
 | --- | --- | --- |
-| Offer | 3.51 deposit in the joint account, 0.0000001 to the registry, up to 0.0008 in fees | Provider |
-| Purchase | 6 across three balances, plus 3 in temporary reserves | Customer |
-| Visit | 2 from the next balance to the provider | Customer |
-| Refund | 4 back to the customer, with their reserves | |
-| Deposit | 3.51 back to the provider, less the fees of the whole pass, under 0.02 | |
+| Offer | 3.60 XLM deposit in the joint account, 0.0000001 XLM to the registry, up to 0.0009 XLM in fees | Provider |
+| Purchase | 6 USDC across three balances, plus 3 XLM in temporary reserves | Customer |
+| Visit | 2 USDC from the next balance to the provider | Customer |
+| Refund | 4 USDC back to the customer, with their reserves | |
+| Deposit | 3.60 XLM back to the provider, less the fees of the whole pass, under 0.02 | |
 
 The deposit is higher than in earlier formats because each authorization reserves 0.5 XLM while it waits. All of it comes back.
 
 ## How to check the settlement
 
-The offer link contains the hash of a confirmed transaction. The page rebuilds that whole transaction from its public memo and compares hashes. It then checks that the joint account has exactly the two people as signers with equal weight, thresholds of two, and the one settlement that matches the visits paid so far. The link identifies accounts, without certifying the business behind them.
+The offer link contains the hash of a confirmed transaction. The page rebuilds that whole transaction from its public memo and compares hashes. It then checks that the joint account has exactly the two people as signers with equal weight, thresholds of two, the deposit return, and the one refund that matches the visits paid so far. The link identifies accounts, without certifying the business behind them.
 
 The state of a pass is the list of confirmed transactions its joint account issued. A missing balance alone never counts as a paid visit. A Testnet reset can erase the history.
 
@@ -100,7 +111,7 @@ If Stellar does not answer after a step is sent, the page remembers the transact
 
 ## Repeat the automated browser test
 
-With both servers running and Google Chrome installed, run `npm run test:checkout`. Allow five minutes. The test closes every pass page, so nobody sends the refund and the customer has to use the fallback. The script runs two isolated mobile-sized browser contexts. The installed Varial SDK exchanges messages with a test double that signs with two disposable keys. No extension credentials are used. The transactions, signatures, fees and receipts are real Testnet operations. Separately run `npm test` for modified terms, signer changes, altered payees, added operations, expiry and replay checks.
+With both servers running and Google Chrome installed, run `npm run test:checkout`. Allow five minutes. The customer starts with no USDC and swaps for it on the page. The test then closes every pass page, so nobody sends the refund and the customer has to use the fallback. The provider’s page afterwards returns the deposit without asking the customer. The script runs two isolated mobile-sized browser contexts. The installed Varial SDK exchanges messages with a test double that signs with two disposable keys. No extension credentials are used. The transactions, signatures, fees and receipts are real Testnet operations. Separately run `npm test` for modified terms, signer changes, altered payees, added operations, expiry and replay checks.
 
 ## End a pass early
 
@@ -108,17 +119,19 @@ Either side can choose **Ask for … back** or **Offer to refund …** on an ope
 
 The agreement is one transaction. It claims every unpaid visit, pays that total to the customer and returns the remaining deposit to the provider by closing the joint account. If any part fails, none of it happens. Visits already paid stay paid. Paying another visit first cancels the proposal, because both use the joint account's next sequence number. If every visit is already paid, the deposit returns without asking anyone.
 
-This needs both people. If the provider has disappeared, the refund still arrives after the end date. An offer less than a minute old cannot be ended yet.
+This needs both people. If the provider has disappeared, the refund still arrives after the end date. A new offer cannot be ended for its first two minutes, or one minute in the demo.
 
-`npm run test:refund` checks this on Testnet, including a proposal that a later payment made void · [refund of four visits by agreement](https://horizon-testnet.stellar.org/transactions/7dd24ab038a2b957fa1856d2705807e55b8b0be9043df767024213e414f7cbfe)
+`npm run test:refund` checks this on Testnet, including a proposal that a later payment made void · [offer ended by agreement](https://horizon-testnet.stellar.org/transactions/452abb85e647c08e51099ba3b7f9b405ea61b9a024bbe09574471371bb03e9bc)
 
 ## Earlier offer formats
 
-Formats 1 to 4 were used until December 27, 2026. Passes from formats 2 to 4 can still be used to the end. Visits are paid as before, and format 4 passes can end early by agreement. They have no automatic refund, because that has to be approved when the offer is made. After the end date the customer takes back what is left on the [recovery page](recovery.md), and any open pass page returns the provider's deposit of about 2.5 XLM. An old offer nobody bought can no longer be bought, and the provider can take back both the deposit and the 1 XLM it held. Format 1 is read-only. [Their rules](../checkout/legacy.mjs) are kept so that recorded receipts can still be verified, including the runs below. `node test/older-browser.mjs` finishes one in the page, and `npm run test:refund older` does the same without a browser.
+Format 5 had the first automatic refund and was used for a few hours on December 26 and 27, 2026 UTC. It is priced in XLM, and the refund and the deposit are one transaction. That was its weakness. If either wallet was closed, the refund could not be sent and the customer had to claim alone a day later. Format 5 passes still work in full under their own rules, and [test/format5.test.mjs](../test/format5.test.mjs) keeps them unchanged.
+
+Formats 1 to 4 came before that. Passes from formats 2 to 4 can still be used to the end. Visits are paid as before, and format 4 passes can end early by agreement. They have no automatic refund, because that has to be approved when the offer is made. After the end date the customer takes back what is left on the [recovery page](recovery.md), and any open pass page returns the provider's deposit of about 2.5 XLM. An old offer nobody bought can no longer be bought, and the provider can take back both the deposit and the 1 XLM it held. Format 1 is read-only. [Their rules](../checkout/legacy.mjs) are kept so that recorded receipts can still be verified, including the runs below. `node test/older-browser.mjs` finishes one in the page, and `npm run test:refund older` does the same without a browser.
 
 ## Varial extension run
 
-On December 26, 2026 UTC the current format ran with two Varial 5.55.0 wallets, each in its own browser profile with its own key. A person created and unlocked both. A script drove the pages and approved the Testnet prompts. Both profiles ran on one machine, against a local copy of the published build.
+On December 26, 2026 UTC format 5, priced in XLM, ran with two Varial 5.55.0 wallets, each in its own browser profile with its own key. A person created and unlocked both. A script drove the pages and approved the Testnet prompts. Both profiles ran on one machine, against a local copy of the published build.
 
 1. The provider signed an offer of three visits and the customer signed the purchase.
 2. The customer cancelled the first payment in Varial and the visit stayed unpaid. They approved it on the second attempt.

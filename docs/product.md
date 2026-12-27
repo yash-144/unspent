@@ -54,7 +54,7 @@ These are requirements for a wallet-backed pilot. The local demo automates the p
 - The final split is 2 paid, 0 outstanding and 4 recovered before fees. Net wallet credit equals gross recovery minus the actual fee. Never count setup funding as a customer benefit.
 - A completed payment cannot be refunded through the unused balance path. Do not label absence of an entry as a completed payment without its receipt.
 - [Stellar reserves](https://developers.stellar.org/docs/learn/fundamentals/lumens) can temporarily reduce spendable funds in addition to the package price. Joint account setup and fees also cost XLM. Verify available balance and reserve sponsorship before offering a real checkout.
-- The demo uses test tokens with no cash value. Protecting a quantity of tokens does not guarantee its exchange value.
+- The guide above uses test XLM. Checkout prices packages in Circle’s test USDC, so a real version would hold a dollar amount and not a price that moves. Both have no cash value here. Protecting a quantity of tokens does not guarantee its exchange value.
 
 See [provider evidence and the pilot protocol](merchant-validation.md).
 

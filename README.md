@@ -6,36 +6,39 @@
 
 You pay upfront for ten driving lessons, eight physiotherapy sessions or a course of salon visits. After the first one, the business closes. Who gives you the rest back?
 
-Unspent splits one prepaid package into a payment for each visit. At check-in, both people approve one payment. **What the customer never uses comes back by itself.** The refund is approved before the customer pays, so after the end date it needs no signature and no login.
+Unspent splits one prepaid package into a payment for each visit. At check-in, both people approve one payment. **What the customer never uses comes back by itself.** The refund is approved before the customer pays, so after the end date it needs no signature and no login. It arrives even if the business has deleted its wallet.
+
+Prices are in USDC, using [Circle’s test USDC on Stellar](https://developers.circle.com/stablecoins/usdc-contract-addresses).
 
 **[Try it live](https://unspentstellar.vercel.app)** · no wallet or installation needed · choose **Try the demo**
 
 [Watch the demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Captions](media/unspent.srt) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
 
-The 71-second film was recorded before refunds became automatic, so it shows the customer claiming by hand. It walks through demo mode, then repeats the flow with two real Varial wallets. It is an edited, silent sequence of screen captures.
+The 71-second film was recorded before refunds became automatic and prices moved to USDC, so it shows test XLM and the customer claiming by hand. It walks through demo mode, then repeats the flow with two real Varial wallets. It is an edited, silent sequence of screen captures.
 
 ![Unspent checkout, offering demo wallets or a Varial connection](media/cover.png)
 
 ## The refund is approved before the purchase
 
-Most escrow waits for somebody to act when things go wrong. Here the Stellar account that holds a package always carries exactly one approved closing transaction. It returns every unused visit to the customer and the deposit to the business.
+Most escrow waits for somebody to act when things go wrong. Here the Stellar account that holds a package always carries exactly one approved refund. It returns every unused visit to the customer.
 
 ```text
-offer ─┬─ purchase ── visit 1 ── visit 2 ── … ── settlement
+offer ─┬─ purchase ── visit 1 ── visit 2 ── … ── refund ── deposit return
        └─ release, if nobody buys
 ```
 
 - **Each visit replaces the refund.** Paying for a visit removes the approved refund and approves one that is a visit smaller, in the same transaction. There is never a moment without one.
 - **Anyone can send it.** After the end date it needs no signature. Any open pass page sends it, and so does [a small script](checkout/keeper.mjs) that holds no keys, no database and no money.
-- **The business has a reason to send it.** Its deposit only comes back in the same transaction, unless both people agree to stop early.
+- **It needs nothing from the business.** On Testnet a business [deleted its account](https://horizon-testnet.stellar.org/transactions/c54dfd3c69518512a621f3950d0a4a6c4e60ea428d360b2495ecbab214c34938) in the middle of a pass. After the end date [the customer’s USDC arrived anyway](https://horizon-testnet.stellar.org/transactions/1f98148d2d9a61d40ba847cc61acfd6d174c2e7d5f4ade78c875e1eb0d1be4f6), with zero signatures.
+- **The business has a reason to send it.** Its deposit comes back in a second approved transaction, which Stellar refuses until the refund has been sent.
 - **It works from day one.** The transactions are fixed when the offer is made, so the approval is on the ledger before the customer locks any money.
-- **There is a way out if it fails.** The refund and the deposit travel together, so a business that closes its Stellar account stops the automatic refund. It cannot take the money. The customer claims alone a day after the end date, from a [separate page](docs/recovery.md).
+- **There is a way out if it fails.** If the customer’s own wallet can’t take USDC on the day, or nobody sends the refund, the customer claims alone a day after the end date from a [separate page](docs/recovery.md).
 
 It uses only native Stellar operations: claimable balances, pre-authorized transactions and sequence preconditions. There is no custom contract to trust. [How it works, and how it was attacked](docs/checkout.md#the-automatic-refund)
 
 Check it yourself without a wallet. `node checkout/verify.mjs` rebuilds a recorded refund from the public offer, and confirms that it ran with zero signatures.
 
-**Try two-party checkout.** Run `npm run checkout` after installation and choose **Try the demo**. No extension is needed ([steps below](#how-to-run)). The [two-profile walkthrough and receipts](docs/checkout.md) cover the offer, the purchase, a signed visit request and the refund. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet, including an automatic refund that needed no prompt. **[Real two-wallet evidence](docs/checkout.md#varial-extension-run)** · Check every recorded receipt with `node checkout/verify.mjs`.
+**Try two-party checkout.** Run `npm run checkout` after installation and choose **Try the demo**. No extension is needed ([steps below](#how-to-run)). The [two-profile walkthrough and receipts](docs/checkout.md) cover the offer, the purchase, a signed visit request and the refund. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet, including an automatic refund that needed no prompt. That run used the previous offer format, priced in XLM. **[Real two-wallet evidence](docs/checkout.md#varial-extension-run)** · Check every recorded receipt with `node checkout/verify.mjs`.
 
 **Try recovery on its own.** Run `npm run recovery` after installation. It runs without checkout or the booking demo. Open [the recovery page](http://127.0.0.1:4174) and create a demo wallet. You can reclaim one balance at a time. [Instructions and receipts](docs/recovery.md)
 
@@ -63,12 +66,12 @@ npm run checkout
 
 Open [127.0.0.1:4175](http://127.0.0.1:4175). This one command also serves the recovery page at `/recovery/`.
 
-1. Choose **Try the demo**. Friendbot funds two disposable accounts, a provider and a customer.
-2. As the provider, choose **Create offer**. The customer address is filled in. The default is three visits at 2 XLM, with recovery after four minutes. Set your own visits and price first if you like, and the amounts below change to match.
-3. Choose **Continue as customer**, then **Lock 6 XLM**.
-4. Choose **Continue as business**, **Ask for payment for visit 1**, **Continue as customer** and **Pay 2 XLM now**.
-5. Open **The refund already approved** to see the transaction Stellar is holding. Then do nothing. When the countdown ends, the page changes to **You got 4 XLM back** by itself.
-6. Switch the demo side to **Business** to see that the deposit came back in the same transaction.
+1. Choose **Try the demo**. Friendbot funds two disposable accounts, a provider and a customer. The customer swaps some test XLM for test USDC on Stellar’s own exchange.
+2. As the provider, choose **Create offer**. The customer address is filled in. The default is three visits at 2 USDC, with the refund after four minutes. Set your own visits and price first if you like, and the amounts below change to match.
+3. Choose **Continue as customer**, then **Lock 6 USDC**.
+4. Choose **Continue as business**, **Ask for payment for visit 1**, **Continue as customer** and **Pay 2 USDC now**.
+5. Open **The refund already approved** to see the transaction Stellar is holding. Then do nothing. When the countdown ends, the page changes to **You got 4 USDC back** by itself.
+6. Switch the demo side to **Business** to see that the deposit came back right after the refund.
 
 The transactions are real Stellar Testnet transactions. The two keys are held in that tab's `sessionStorage`, so one person controls both sides. This demonstrates the transactions, not independent custody. The [Varial run](docs/checkout.md#varial-extension-run) used separately held keys.
 
@@ -116,7 +119,7 @@ Closure does not unlock funds. The agreed deadline does. The demo automates subm
 
 ## Verify the recorded run
 
-The film shows the default three-visit package with earlier wording. It calls demo mode “practice”, and some button names differ. It combines screen captures of two Testnet runs, one with demo wallets and one with [two Varial wallets](docs/checkout.md#varial-extension-run), with waiting time shortened. It was recorded before refunds became automatic, so it shows the customer claiming by hand. Run `node checkout/verify.mjs` to check the receipts from both, an earlier Varial run, two offers nobody bought and an automatic refund. The table below covers the separate automated shutdown guide. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
+The film shows the default three-visit package with earlier wording. It calls demo mode “practice”, and some button names differ. It combines screen captures of two Testnet runs, one with demo wallets and one with [two Varial wallets](docs/checkout.md#varial-extension-run), with waiting time shortened. It was recorded before refunds became automatic and prices moved to USDC. Run `node checkout/verify.mjs` to check the receipts from both, an earlier Varial run, two offers nobody bought, and automatic refunds in XLM and USDC. The table below covers the separate automated shutdown guide. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
 
 | UTC | Operation | Horizon transaction |
 |---|---|---|
@@ -129,13 +132,13 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 
 | Command | What it checks |
 |---|---|
-| `npm test` | 34 offline tests of offers, payments, refunds, signers, deadlines and fees |
+| `npm test` | 49 offline tests of offers, payments, refunds, signers, deadlines and fees |
 | `npm run lint` | ESLint and Prettier. [GitHub runs this, the tests, an audit and both builds](.github/workflows/checks.yml) on every push. |
-| `node checkout/verify.mjs` | Read-only verification of 32 receipts, including a refund nobody signed |
+| `node checkout/verify.mjs` | Read-only verification of 37 receipts, including refunds nobody signed |
 | `npm run test:practice` | Walks the demo mode as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
-| `npm run test:refund` | Eight live Testnet scenarios, including attacks on the refund. About three minutes. |
-| `node test/closed-browser.mjs` | The business closes its wallet, and the page still leads the customer to their money. Same requirements. |
-| `node test/older-browser.mjs` | Finishes a pass from the previous offer format in the page. Requires Chrome and `npm run checkout`. |
+| `npm run test:refund` | Eleven live Testnet scenarios, including attacks on the refund. About three minutes. |
+| `node test/closed-browser.mjs` | A business closes its wallet, a customer’s wallet stops accepting USDC, and an older pass meets a closed wallet. The page gets the customer their money each time. Requires Chrome and `npm run checkout`. |
+| `node test/older-browser.mjs` | Finishes a pass from before automatic refunds in the page. Same requirements. |
 | `npm run keeper` | Sends every refund that is due, for passes nobody has open |
 | `npm run test:checkout` | Two disposable signers with simulated extension messages. Requires Chrome and the [two local servers](docs/checkout.md) |
 | `npm run build` | Build the React guide |
@@ -150,7 +153,7 @@ Anyone prepaying a provider for a series of visits. The same offer covers drivin
 
 ## Boundaries and next steps
 
-This is a hackathon prototype on Stellar Testnet. Packages are priced in test XLM only. Stellar [resets Testnet](https://developers.stellar.org/docs/networks) a few times a year, so a package with a long deadline can be wiped before it ends. Automatic means that nobody has to approve the refund. Somebody still has to send it, which can be an open page, the script or a stranger. In demo mode, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
+This is a hackathon prototype on Stellar Testnet. Packages are priced in Circle’s test USDC, which has no value. The deposit, fees and network reserves are in test XLM, so both people still need a little XLM. Circle can freeze USDC in any wallet, and Unspent can’t prevent that. Stellar [resets Testnet](https://developers.stellar.org/docs/networks) a few times a year, so a package with a long deadline can be wiped before it ends. Automatic means that nobody has to approve the refund. Somebody still has to send it, which can be an open page, the script or a stranger. In demo mode, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
 
 [Product](docs/product.md) · [Mantine UX specification](docs/interface.md) · [System design and trust boundaries](docs/engineering.md) · [Phased delivery and test gates](docs/delivery.md) · [MIT license](LICENSE)
 

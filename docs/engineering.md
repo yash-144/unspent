@@ -8,11 +8,12 @@ Unspent tests whether a customer can recover unused prepaid services without ask
 
 | Path | Contents |
 |---|---|
-| [checkout/protocol.mjs](../checkout/protocol.mjs) | Current offers, visits and the automatic refund, with their verification |
+| [checkout/protocol.mjs](../checkout/protocol.mjs) | Offer formats 5 and 6: visits, the automatic refund and its verification |
 | [checkout/core.mjs](../checkout/core.mjs) | Limits, transaction building and ledger reads shared by every format |
 | [checkout/legacy.mjs](../checkout/legacy.mjs) | Offer formats 1 to 4, kept so recorded passes can be checked |
 | [checkout/actions.mjs](../checkout/actions.mjs) | Rereads the ledger, rechecks eligibility and signs each step |
 | [refund.mjs](../checkout/refund.mjs), [keeper.mjs](../checkout/keeper.mjs), [registry.mjs](../checkout/registry.mjs) | Sends refunds that are due, without keys |
+| [checkout/usdc.mjs](../checkout/usdc.mjs) | Swaps test XLM for Circle’s test USDC |
 | [checkout/pending.mjs](../checkout/pending.mjs) | Steps whose outcome is not known yet |
 | [checkout/use-offer.mjs](../checkout/use-offer.mjs) | Offer polling and countdown |
 | [start.jsx](../checkout/start.jsx), [offer.jsx](../checkout/offer.jsx), [share.jsx](../checkout/share.jsx) | Checkout screens |

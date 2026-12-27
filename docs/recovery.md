@@ -19,6 +19,6 @@ A mobile browser test returned 1.99999 test XLM per claim after fees. Inspect th
 
 Enter a public G address and choose **Find my money**. Never enter a secret key. To sign, use Varial on Testnet with that same account and enough spendable XLM for fees. The [two-wallet Testnet run](checkout.md#varial-extension-run) verified cancellation and customer-only recovery in Varial 5.55.0.
 
-The page looks for native XLM that the scanned address can claim alone after a date, shared with one other account. Other applications may use this pattern. The match does not establish the provider or prove a service was delivered. Check balance IDs before choosing up to 20 entries.
+The page looks for native XLM or Circle’s test USDC that the scanned address can claim alone after a date, shared with one other account. Other applications may use this pattern. The match does not establish the provider or prove a service was delivered. Check balance IDs before choosing up to 20 entries. If the wallet has removed USDC since the purchase, the same transaction adds it back before claiming. The fee is always paid in XLM.
 
 The page checks the transaction and signature before sending. If confirmation is interrupted, stay in the tab and choose **Refresh**. The page looks up the original hash and blocks another claim while the result is uncertain. This check lives in memory. After leaving the page, check the public transaction history before retrying.
