@@ -23,9 +23,9 @@ import {
   updatePractice,
 } from "../recovery/practice.mjs";
 import { connect } from "./wallet.mjs";
-import { check, digest, due, total } from "./protocol.mjs";
+import { check, digest, due, total, unit } from "./protocol.mjs";
 import * as steps from "./actions.mjs";
-import { sendDue } from "./refund.mjs";
+import { settleAll } from "./refund.mjs";
 import * as unconfirmed from "./pending.mjs";
 import { pack, unpack } from "./link.mjs";
 import { useOffer } from "./use-offer.mjs";
@@ -38,6 +38,8 @@ const { hash, raw } = unpack(location.hash),
   offerLink = home + "#" + hash;
 // Remembers the public address in this tab. Signing rechecks the live wallet.
 const walletSlot = "unspent-wallet";
+// Enough for most packages someone would try, in stroops.
+const demoUsdc = 5000000000n;
 
 function explain(e) {
   const code = e.response?.data?.extras?.result_codes?.transaction;
@@ -102,7 +104,7 @@ function App() {
   }, []);
   const settleNow = () =>
     work("Sending what’s due", async () => {
-      await sendDue(await refresh());
+      await settleAll(hash);
       await refresh();
     });
   // Whoever has the pass open sends the refund. It needs no wallet, so this
@@ -137,10 +139,14 @@ function App() {
     });
   const create = (terms) =>
     work("Creating your offer", async () => {
-      const t = await steps.createOffer({ address, ...terms });
+      const t = await steps.createOffer({
+        address,
+        quick: !!lab,
+        ...terms,
+      });
       const h = digest(t);
       // Saved first so an unconfirmed offer can still be found and checked.
-      remember(address, { hash: h, ...terms });
+      remember(address, { hash: h, unit: unit(terms), ...terms });
       try {
         await send(t);
       } catch (e) {
@@ -151,9 +157,12 @@ function App() {
       location.hash = h;
     });
   const act = {
-    lock: step(p ? `Locking ${short(total(p))} XLM` : "", () =>
+    lock: step(p ? `Locking ${short(total(p))} ${unit(p)}` : "", () =>
       steps.buy(hash, address, p.reserve),
     ),
+    usdc: (amount) =>
+      step("Getting test USDC", () => steps.getUsdc(address, amount))(),
+    accept: step("Adding USDC to your wallet", () => steps.acceptUsdc(address)),
     approve: step("Paying the business", () =>
       steps.approveVisit(hash, raw, address),
     ),
@@ -217,6 +226,7 @@ function App() {
             service={shown?.service ?? 0}
             punches={punches(shown)}
             price={shown ? short(shown.price) : undefined}
+            unit={shown ? unit(shown) : undefined}
           />
         )}
         <section>
@@ -251,6 +261,13 @@ function App() {
               onPractice={() =>
                 work("Setting up the demo", async () => {
                   await startPractice();
+                  // The offer page has a button for this too, so the demo can
+                  // start even when the swap fails.
+                  const buyer = practice().keys.customer.publicKey();
+                  await steps
+                    .getUsdc(buyer, demoUsdc)
+                    .then(send)
+                    .catch(() => {});
                   setLab(practice());
                 })
               }

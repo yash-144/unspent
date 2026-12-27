@@ -1,4 +1,5 @@
 import {
+  Asset,
   Horizon,
   Networks,
   Operation,
@@ -9,6 +10,12 @@ import {
 import { horizon, stroops } from "../demo/terms.mjs";
 
 export const network = new Horizon.Server(horizon);
+// Circle's test USDC. Offers have been priced in it since format 6.
+export const usdc = new Asset(
+  "USDC",
+  "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+);
+const units = { native: "XLM", [usdc.toString()]: "USDC" };
 export const feeCap = 1000n;
 export const maxClaims = 20;
 // For people. Drops trailing zeros but never rounds.
@@ -21,7 +28,7 @@ export function xlm(n) {
 }
 export function classify(row, customer) {
   if (
-    row?.asset !== "native" ||
+    !Object.hasOwn(units, row?.asset) ||
     !/^00000000[a-f0-9]{64}$/.test(row.id) ||
     !/^\d+\.\d{7}$/.test(row.amount) ||
     stroops(row.amount) <= 0n ||
@@ -63,6 +70,7 @@ export function classify(row, customer) {
   return {
     id: row.id,
     amount: row.amount,
+    unit: units[row.asset],
     joint: joint.destination,
     cutoff,
     automatic: always,
@@ -128,6 +136,39 @@ export function spendable(account, reserve) {
     BigInt(units) * reserve
   );
 }
+const lineOf = (account, asset) =>
+  account.balances.find(
+    (b) => b.asset_code === asset.code && b.asset_issuer === asset.issuer,
+  );
+// What a wallet can still receive and send in an issued asset, in stroops. A
+// wallet that never accepted the asset has no line for it.
+export const accepts = (account, asset) => !!lineOf(account, asset);
+export function room(account, asset) {
+  const line = lineOf(account, asset);
+  return line?.is_authorized
+    ? stroops(line.limit) -
+        stroops(line.balance) -
+        stroops(line.buying_liabilities)
+    : 0n;
+}
+export function holds(account, asset) {
+  const line = lineOf(account, asset);
+  return line?.is_authorized
+    ? stroops(line.balance) - stroops(line.selling_liabilities)
+    : 0n;
+}
+export function sums(entries) {
+  const totals = new Map();
+  for (const { unit, amount } of entries)
+    totals.set(unit, (totals.get(unit) ?? 0n) + stroops(amount));
+  return [...totals].map(([unit, amount]) => ({ unit, amount }));
+}
+// The fee is always in XLM, so it only reduces an amount in XLM.
+export const lessFee = (totals, fee) =>
+  totals.map((t) => (t.unit === "XLM" ? { ...t, amount: t.amount - fee } : t));
+export const money = (totals) =>
+  totals.map(({ unit, amount }) => short(amount) + " " + unit).join(" and ");
+
 export async function prepare(address, selection, server = network) {
   if (
     !StrKey.isValidEd25519PublicKey(address) ||
@@ -146,7 +187,9 @@ export async function prepare(address, selection, server = network) {
       const entry = classify(record, address);
       if (
         !entry ||
-        ["id", "joint", "cutoff", "amount"].some((k) => old[k] !== entry[k])
+        ["id", "joint", "cutoff", "amount", "unit"].some(
+          (k) => old[k] !== entry[k],
+        )
       )
         throw Error("This payment changed. Refresh and choose again.");
       if (entry.cutoff > ledger.time)
@@ -155,9 +198,15 @@ export async function prepare(address, selection, server = network) {
     }),
   );
   const account = await server.loadAccount(address);
-  const cap = feeCap * BigInt(current.length);
-  const gross = current.reduce((sum, r) => sum + stroops(r.amount), 0n);
-  if (gross <= cap || spendable(account, ledger.reserve) < cap)
+  const gross = sums(current);
+  // Small enough to be lost to the fee. Strangers can send these.
+  if (gross.some((g) => g.unit === "XLM" && g.amount <= feeCap * 20n))
+    throw Error("That amount is too small to cover the network fee.");
+  // Someone may have removed USDC from their wallet since they paid with it.
+  const accept =
+    gross.some((g) => g.unit === "USDC") && !accepts(account, usdc);
+  const cap = feeCap * BigInt(current.length + (accept ? 1 : 0));
+  if (spendable(account, ledger.reserve) < cap + (accept ? ledger.reserve : 0n))
     throw Error(
       "You need a little more XLM in this wallet for the network fee.",
     );
@@ -166,6 +215,7 @@ export async function prepare(address, selection, server = network) {
     fee: String(feeCap),
     timebounds: { minTime: 0, maxTime: ledger.time / 1000 + 120 },
   });
+  if (accept) tx.addOperation(Operation.changeTrust({ asset: usdc }));
   for (const entry of current)
     tx.addOperation(Operation.claimClaimableBalance({ balanceId: entry.id }));
   const unsigned = tx.build();
@@ -220,6 +270,6 @@ function receiptFor(intent, result) {
   return {
     hash: result.hash,
     fee: BigInt(result.fee_charged),
-    net: intent.gross - BigInt(result.fee_charged),
+    net: lessFee(intent.gross, BigInt(result.fee_charged)),
   };
 }

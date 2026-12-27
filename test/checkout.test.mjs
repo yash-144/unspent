@@ -10,14 +10,18 @@ import {
   StrKey,
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
+import { usdc } from "../recovery/ledger.mjs";
 import { stroops } from "../demo/terms.mjs";
 import { pack, unpack } from "../checkout/link.mjs";
 import {
   approveEnding,
   approveRequest,
   balances,
+  byHand,
+  claimed,
   closing,
   deposit,
+  depositReturn,
   digest,
   due,
   ending,
@@ -86,47 +90,55 @@ const authorized = (t) =>
       o.signer.weight,
     ]);
 
-test("the offer authorizes the purchase, the release and the full refund", () => {
-  assert.deepEqual(authorized(make()), [
+test("the offer authorizes the refund and lets the business receive USDC", () => {
+  const t = make();
+  assert.deepEqual(authorized(t), [
     [digest(purchase(p)), 2],
     [digest(release(p)), 2],
     [digest(settlement(p, 0)), 2],
   ]);
-  const last = make().operations.at(-1);
-  assert.equal(last.destination, registry);
-  assert.ok(StrKey.isValidEd25519PublicKey(registry));
+  assert.ok(t.memo.value.toString().startsWith("U6/"));
+  const [listed, line] = t.operations.slice(-2);
+  assert.equal(listed.destination, registry);
+  assert.ok(line.line.equals(usdc));
+  // No source, so it is the business that opens it.
+  assert.equal(line.source, undefined);
 });
-test("the customer funds each visit and pays no network fee", () => {
+test("the customer locks USDC, and buying authorizes the deposit's way back", () => {
   const t = purchase(p),
     made = t.operations.filter((o) => o.type === "createClaimableBalance");
-  assert.equal(t.source, p.joint);
   assert.equal(made.length, p.visits);
-  assert.ok(made.every((o) => o.source === p.customer));
+  assert.ok(made.every((o) => o.source === p.customer && o.asset.equals(usdc)));
   assert.equal(
     made.reduce((n, o) => n + stroops(o.amount), 0n),
     total(p),
   );
-  // An offer is either bought or released, never both.
   assert.equal(t.sequence, release(p).sequence);
-  assert.equal(Number(t.timeBounds.maxTime), p.closes);
-  assert.equal(Number(release(p).timeBounds.minTime), p.closes);
-  assert.deepEqual(authorized(t), [[digest(release(p)), 0]]);
+  assert.deepEqual(authorized(t), [
+    [digest(release(p)), 0],
+    [digest(depositReturn(p)), 2],
+  ]);
 });
-test("a refund pays only the customer, and the deposit rides with it", () => {
+test("a refund mentions nobody but the customer", () => {
   for (let used = 0; used < p.visits; used++) {
     const t = parse(settlement(p, used).toXDR()),
       left = p.visits - used;
     assert.deepEqual(
       t.operations.map((o) => o.type),
-      [...Array(left).fill("claimClaimableBalance"), "payment", "accountMerge"],
+      [
+        "changeTrust",
+        ...Array(left).fill("claimClaimableBalance"),
+        "payment",
+        "changeTrust",
+      ],
     );
     const pay = t.operations.at(-2);
     assert.equal(pay.destination, p.customer);
+    assert.ok(pay.asset.equals(usdc));
     assert.equal(stroops(pay.amount), BigInt(left) * p.price);
-    assert.equal(t.operations.at(-1).destination, p.provider);
+    assert.ok(t.operations.every((o) => o.source === p.joint));
     assert.equal(Number(t.timeBounds.minTime), p.cutoff);
     assert.equal(Number(t.timeBounds.maxTime), 0);
-    // It cannot run before the purchase, whatever the clock says.
     assert.equal(BigInt(t.minAccountSequence), first - 1n);
   }
   const done = settlement(p, p.visits);
@@ -136,24 +148,139 @@ test("a refund pays only the customer, and the deposit rides with it", () => {
   );
   assert.equal(Number(done.timeBounds.minTime), 0);
 });
+test("the deposit can only leave after the refund was sent", () => {
+  const t = depositReturn(p);
+  assert.deepEqual(
+    t.operations.map((o) => [o.type, o.destination]),
+    [["accountMerge", p.provider]],
+  );
+  // With no minimum, Stellar accepts only the very next sequence number.
+  assert.equal(t.minAccountSequence, undefined);
+  for (let used = 0; used <= p.visits; used++)
+    assert.equal(BigInt(t.sequence), BigInt(settlement(p, used).sequence) + 1n);
+});
+test("the joint account accepts USDC only inside a transaction", () => {
+  for (const t of [
+    settlement(p, 1),
+    visit(p, 1, String(first + 1n)),
+    ending(p, balances(p), String(first)),
+  ]) {
+    const limits = t.operations
+      .filter((o) => o.type === "changeTrust")
+      .map((o) => [o.source, o.line.equals(usdc), stroops(o.limit) > 0n]);
+    assert.deepEqual(limits, [
+      [p.joint, true, true],
+      [p.joint, true, false],
+    ]);
+  }
+});
 test("each visit pays once and swaps the refund for a smaller one", () => {
   for (let i = 0; i < p.visits; i++) {
     const t = visit(p, i, String(first + BigInt(i)));
-    assert.equal(t.operations[0].balanceId, balances(p)[i]);
-    assert.equal(t.operations[1].destination, p.provider);
-    assert.equal(stroops(t.operations[1].amount), p.price);
+    assert.deepEqual(claimed(t), [balances(p)[i]]);
+    const paid = t.operations.filter((o) => o.type === "payment");
+    assert.equal(paid.length, 1);
+    assert.equal(paid[0].destination, p.provider);
+    assert.ok(paid[0].asset.equals(usdc));
+    assert.equal(stroops(paid[0].amount), p.price);
     assert.deepEqual(authorized(t), [
       [digest(settlement(p, i)), 0],
       [digest(settlement(p, i + 1)), 2],
     ]);
-    // No payment can still land once the refund may run.
-    assert.ok(
-      Number(t.timeBounds.maxTime) <
-        Number(settlement(p, 0).timeBounds.minTime),
-    );
+    assert.ok(Number(t.timeBounds.maxTime) < p.cutoff);
   }
   assert.throws(() => visit(p, 0, String(first - 1n)));
   assert.throws(() => visit(p, 0, String(first + 999n)));
+});
+test("what is due never depends on the business until the refund is out", () => {
+  const is = (q, t) => assert.equal(due(q) && digest(due(q)), t && digest(t));
+  const open = { ...pass(0), rows: undefined };
+  is({ ...open, now: p.closes - 1 }, null);
+  is({ ...open, now: p.closes }, release(p));
+  is({ ...open, now: p.closes, away: true }, null);
+  is(pass(1), null);
+  is(pass(1, { now: cutoff }), settlement(p, 1));
+  is(pass(1, { now: cutoff, away: true }), settlement(p, 1));
+  is(pass(1, { now: cutoff, spent: true }), depositReturn(p));
+  is(pass(1, { now: cutoff, spent: true, away: true }), null);
+  is(pass(1, { now: cutoff, spent: true, lost: true }), null);
+  is(pass(1, { now: cutoff, merged: "x" }), null);
+  is(pass(4), settlement(p, 4));
+  is(pass(4, { away: true }), null);
+  is(pass(4, { ledger: maxLedger }), null);
+});
+test("a wallet that can't take the refund gets time before it is tried", () => {
+  const blocked = (now, change) => pass(1, { now, blocked: true, ...change }),
+    is = (q, t) => assert.equal(due(q) && digest(due(q)), t && digest(t));
+  is(blocked(cutoff), null);
+  assert.ok(byHand(blocked(cutoff)));
+  assert.equal(stranded(blocked(cutoff)), false);
+  // From here the customer can claim alone, so trying costs them nothing and
+  // frees the deposit without their signature.
+  is(blocked(fallback(p)), settlement(p, 1));
+  const failed = blocked(fallback(p), { spent: true });
+  is(failed, depositReturn(p));
+  assert.ok(byHand(failed));
+  assert.ok(byHand(blocked(fallback(p), { merged: "x" })));
+  const alone = pass(1, { now: fallback(p) });
+  for (const r of alone.rows.slice(1)) r.state = "Recovered";
+  is(alone, settlement(p, 1));
+  assert.equal(byHand(alone), false);
+  assert.equal(byHand(pass(1, { now: cutoff })), false);
+});
+test("the joint account must carry exactly the expected authority", () => {
+  const account = (...authorizations) => ({
+    id: p.joint,
+    signers: [
+      ...[p.customer, p.provider].map((key) => ({ key, weight: 1 })),
+      { key: p.joint, weight: 0 },
+      ...authorizations.map((t) => ({
+        key: StrKey.encodePreAuthTx(t.hash()),
+        weight: 2,
+      })),
+    ],
+    thresholds: { low_threshold: 2, med_threshold: 2, high_threshold: 2 },
+  });
+  const back = depositReturn(p);
+  assert.equal(
+    verifyJoint(p, account(purchase(p), release(p), settlement(p, 0))),
+    0,
+  );
+  // The release was sent while the business had no wallet.
+  assert.equal(verifyJoint(p, account(purchase(p), settlement(p, 0))), 1);
+  assert.throws(() => verifyJoint(p, account(release(p), settlement(p, 0))));
+  assert.equal(verifyJoint(p, account(settlement(p, 1), back), 1), 0);
+  assert.equal(verifyJoint(p, account(back), 1), 1);
+  assert.equal(verifyJoint(p, account(), 1), 2);
+  // The deposit can never be the first to go.
+  assert.throws(() => verifyJoint(p, account(settlement(p, 1)), 1));
+  assert.throws(() => verifyJoint(p, account(settlement(p, 0), back), 1));
+  assert.throws(() =>
+    verifyJoint(p, account(settlement(p, 1), settlement(p, 0), back), 1),
+  );
+  const weak = account(settlement(p, 1), back);
+  weak.thresholds.med_threshold = 1;
+  assert.throws(() => verifyJoint(p, weak, 1));
+  const extra = account(settlement(p, 1), back);
+  extra.signers.push({ key: Keypair.random().publicKey(), weight: 1 });
+  assert.throws(() => verifyJoint(p, extra, 1));
+});
+test("the deposit covers every fee and the reserve each step borrows", () => {
+  const largest = terms(parse(make({ visits: limits.visits }).toXDR())),
+    reserve = 5000000n,
+    held = stroops(deposit + "00000"),
+    fees = [
+      purchase(largest),
+      ...Array.from({ length: limits.visits }, (_, i) =>
+        visit(largest, i, String(first + BigInt(i))),
+      ),
+      settlement(largest, 0),
+      depositReturn(largest),
+    ].reduce((sum, t) => sum + BigInt(t.fee), 0n);
+  // Two for the account and one for each of its five signers.
+  assert.ok(held >= 7n * reserve + BigInt(purchase(largest).fee));
+  // Four signers once it is bought, and USDC for the length of a transaction.
+  assert.ok(held >= 7n * reserve + fees);
 });
 test("a payment request is valid only for the next visit, right now", () => {
   const q = pass(1),
@@ -190,74 +317,6 @@ test("a payment request is valid only for the next visit, right now", () => {
   forged.sign(Keypair.random());
   assert.throws(() => approveRequest(q, forged), /signature/);
 });
-test("nothing is sent before its time, and nothing that would fail", () => {
-  const is = (q, t) => assert.equal(due(q) && digest(due(q)), t && digest(t));
-  const open = { ...pass(0), rows: undefined };
-  is({ ...open, now: p.closes - 1 }, null);
-  is({ ...open, now: p.closes }, release(p));
-  is(pass(1), null);
-  is(pass(1, { now: cutoff }), settlement(p, 1));
-  // Every visit used, so the deposit does not wait for the end date.
-  is(pass(4), settlement(p, 4));
-  is(pass(4, { ledger: maxLedger }), null);
-  is(pass(1, { now: cutoff, merged: "x" }), null);
-  is(pass(1, { now: cutoff, spent: true }), null);
-  const alone = pass(1, { now: cutoff });
-  alone.rows[2].state = "Recovered";
-  is(alone, null);
-  assert.ok(stranded(alone));
-  assert.equal(stranded(pass(1, { now: cutoff })), false);
-  // A closed wallet would make it fail, so the customer claims alone instead.
-  const closed = pass(1, { now: cutoff, blocked: true });
-  is(closed, null);
-  assert.ok(stranded(closed));
-});
-test("the joint account must carry exactly the expected authority", () => {
-  const account = (...authorizations) => ({
-    id: p.joint,
-    signers: [
-      ...[p.customer, p.provider].map((key) => ({ key, weight: 1 })),
-      { key: p.joint, weight: 0 },
-      ...authorizations.map((t) => ({
-        key: StrKey.encodePreAuthTx(t.hash()),
-        weight: 2,
-      })),
-    ],
-    thresholds: { low_threshold: 2, med_threshold: 2, high_threshold: 2 },
-  });
-  assert.equal(
-    verifyJoint(p, account(purchase(p), release(p), settlement(p, 0))),
-    false,
-  );
-  assert.equal(verifyJoint(p, account(settlement(p, 1)), 1), false);
-  // The settlement ran and failed. The two people still hold the account.
-  assert.equal(verifyJoint(p, account(), 1), true);
-  assert.throws(() => verifyJoint(p, account(settlement(p, 0)), 1));
-  assert.throws(() =>
-    verifyJoint(p, account(settlement(p, 1), settlement(p, 0)), 1),
-  );
-  const weak = account(settlement(p, 1));
-  weak.thresholds.med_threshold = 1;
-  assert.throws(() => verifyJoint(p, weak, 1));
-  const extra = account(settlement(p, 1));
-  extra.signers.push({ key: Keypair.random().publicKey(), weight: 1 });
-  assert.throws(() => verifyJoint(p, extra, 1));
-});
-test("the deposit covers every fee at the published maximum", () => {
-  const largest = terms(parse(make({ visits: limits.visits }).toXDR())),
-    reserve = 5000000n,
-    fees = [
-      purchase(largest),
-      ...Array.from({ length: limits.visits }, (_, i) =>
-        visit(largest, i, String(first + BigInt(i))),
-      ),
-      settlement(largest, 0),
-    ].map((t) => BigInt(t.fee));
-  // Seven reserves are held until the purchase, then five.
-  const spare = stroops(deposit + "00000") - 7n * reserve;
-  assert.ok(spare >= fees[0]);
-  assert.ok(spare + 2n * reserve >= fees.reduce((a, b) => a + b));
-});
 test("the customer can claim alone if the automatic refund never ran", () => {
   assert.equal(fallback(p), cutoff + 86400);
   assert.equal(fallback({ cutoff, closes: cutoff - 60 }), cutoff + 60);
@@ -288,13 +347,14 @@ test("terms survive the public memo and only one spelling is accepted", () => {
   const rewrite = (memo) =>
     TransactionBuilder.cloneFrom(make()).addMemo(Memo.text(memo)).build();
   for (const memo of [
-    `U5/1/${cutoff}/4/40.5`,
-    `U5/1/${cutoff}/04/40.50`,
-    `U5/1/${cutoff}/4/040.50`,
-    `U5/1/${cutoff + 1}/4/40.50`,
-    `U5/1/${cutoff}/21/40.50`,
-    `U5/1/${cutoff}`,
-    `U6/1/${cutoff}/4/40.50`,
+    `U6/1/${cutoff}/4/40.5`,
+    `U6/1/${cutoff}/04/40.50`,
+    `U6/1/${cutoff}/4/040.50`,
+    `U6/1/${cutoff + 1}/4/40.50`,
+    `U6/1/${cutoff}/21/40.50`,
+    `U6/1/${cutoff}`,
+    `U7/1/${cutoff}/4/40.50`,
+    `U4/1/${cutoff}/4/40.50`,
   ])
     assert.throws(() => terms(rewrite(memo)), undefined, memo);
   const padded = TransactionBuilder.cloneFrom(make())

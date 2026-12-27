@@ -1,22 +1,27 @@
-// Offer format 5. The refund is authorized before the customer pays.
+// Offer formats 5 and 6. The refund is authorized before the customer pays.
 //
 // One joint account issues every transaction of a pass, so all of them are
 // known in advance and can be authorized by hash when the offer is made:
 //
-//   offer ─┬─ purchase ── visit 1 ── visit 2 ── … ── settlement
+//   offer ─┬─ purchase ── visit 1 ── … ── settlement ── deposit return
 //          └─ release (nobody bought)
 //
 // The joint account always carries exactly one authorized settlement. It
-// returns every unused visit to the customer and the deposit to the business,
-// in one transaction. Each visit replaces it with one that is a visit smaller.
-// After the end date anyone can send it, with no signature.
+// returns every unused visit to the customer. Each visit replaces it with one
+// that is a visit smaller. After the end date anyone can send it, with no
+// signature.
+//
+// Format 6 is priced in USDC and returns the deposit in a transaction of its
+// own, which only becomes valid once the settlement has been tried. So the
+// refund needs nothing from the business, not even an open wallet. Format 5 is
+// priced in XLM and does both in one transaction.
 import {
   hash as sha256,
   Claimant,
   Operation,
   StrKey,
 } from "@stellar/stellar-sdk";
-import { network, xlm } from "../recovery/ledger.mjs";
+import { network, usdc, xlm } from "../recovery/ledger.mjs";
 import { stroops } from "../demo/terms.mjs";
 import * as legacy from "./legacy.mjs";
 import {
@@ -35,16 +40,17 @@ import {
   native,
   openBalances,
   parse,
+  receives,
   services,
   settled,
   signature,
 } from "./core.mjs";
 export * from "./core.mjs";
 
-export const version = 5;
-// Seven reserves while the offer is open, plus the purchase fee. Buying frees
-// two of them, which covers every later fee many times over.
-export const deposit = "3.51";
+export const version = 6;
+// Seven reserves while the offer is open. Buying frees one, which each step
+// borrows to accept USDC. The rest covers every fee many times over.
+export const deposit = "3.60";
 // Every offer sends one stroop here, so anyone can find the passes that are
 // due without a database. The address is a hash, so nobody holds its key.
 export const registry = StrKey.encodeEd25519PublicKey(
@@ -56,15 +62,50 @@ const start = (p) => BigInt(p.maxLedger) << 32n;
 const last = 1000n;
 // Older passes have no automatic refund. Everything else on them still works,
 // under the rules they were made with.
-export const older = (p) => p.version < version;
+export const older = (p) => p.version < 5;
+// Since format 6 the deposit no longer travels with the refund. A draft has no
+// version yet and becomes the newest one.
+const separate = (p) => !(p.version < 6);
+export const unit = (p) => (separate(p) ? "USDC" : "XLM");
+export const assetOf = (p) => (separate(p) ? usdc : native);
 export const depositOf = (p) =>
-  older(p) ? legacy.deposit(p.version) : deposit;
+  older(p) ? legacy.deposit(p.version) : separate(p) ? deposit : "3.51";
+// Offers can be signed for this many ledgers, about five seconds each.
+export const patience = (p) => (separate(p) ? 24 : 12);
 // If the automatic refund cannot run, the customer can claim alone from here.
 export const fallback = (p) =>
   older(p) ? p.cutoff : p.cutoff + (p.cutoff - p.closes <= 60 ? 60 : 86400);
 
 const authorize = (t, weight = 2) =>
   Operation.setOptions({ signer: { preAuthTx: t.hash(), weight } });
+const merge = (p) =>
+  Operation.accountMerge({ source: p.joint, destination: p.provider });
+
+// The joint account accepts USDC only inside a transaction that uses it. If it
+// always did, a stranger could send it a coin, and an account that holds USDC
+// can never be closed, so the deposit would be stuck.
+const accepting = (p, ops) =>
+  separate(p)
+    ? [
+        Operation.changeTrust({ source: p.joint, asset: usdc }),
+        ...ops,
+        Operation.changeTrust({ source: p.joint, asset: usdc, limit: "0" }),
+      ]
+    : ops;
+// Takes these visits out of the joint account's reach and pays them to one
+// person.
+const pay = (p, ids, destination) =>
+  ids.length
+    ? accepting(p, [
+        ...ids.map((id) => claim(p.joint, id)),
+        Operation.payment({
+          source: p.joint,
+          destination,
+          asset: assetOf(p),
+          amount: xlm(p.price * BigInt(ids.length)),
+        }),
+      ])
+    : [];
 
 export function release(p) {
   return build({
@@ -96,12 +137,13 @@ export function purchase(p) {
       ...Array.from({ length: p.visits }, () =>
         Operation.createClaimableBalance({
           source: p.customer,
-          asset: native,
+          asset: assetOf(p),
           amount: xlm(p.price),
           claimants,
         }),
       ),
       authorize(release(p), 0),
+      ...(separate(p) ? [authorize(depositReturn(p))] : []),
     ],
   });
 }
@@ -109,33 +151,35 @@ export function balances(p) {
   const t = purchase(p);
   return Array.from({ length: p.visits }, (_, i) => t.getClaimableBalanceId(i));
 }
-const refund = (p, ids) => [
-  ...ids.map((id) => claim(p.joint, id)),
-  ...(ids.length
-    ? [
-        Operation.payment({
-          source: p.joint,
-          destination: p.customer,
-          asset: native,
-          amount: xlm(p.price * BigInt(ids.length)),
-        }),
-      ]
-    : []),
-  Operation.accountMerge({ source: p.joint, destination: p.provider }),
-];
+// Its sequence number follows the settlement's, so the deposit cannot leave
+// before the refund was sent. A settlement that fails uses its number too, and
+// the customer then claims alone without needing this account.
+export function depositReturn(p) {
+  return build({
+    source: p.joint,
+    sequence: start(p) + last + 1n,
+    minLedger: p.maxLedger + 1,
+    ops: [merge(p)],
+  });
+}
 // Settles a pass after its first `used` visits. With every visit used there
 // is nothing to refund, so the deposit is free at once.
 export function settlement(p, used) {
+  const ids = balances(p).slice(used);
   return build({
     source: p.joint,
     sequence: start(p) + last,
     minSequence: start(p),
     from: used < p.visits ? p.cutoff : 0,
     minLedger: p.maxLedger + 1,
-    ops: refund(p, balances(p).slice(used)),
+    ops: [
+      ...pay(p, ids, p.customer),
+      ...(ids.length && separate(p) ? [] : [merge(p)]),
+    ],
   });
 }
-export function offer(p, sequence) {
+export function offer(draft, sequence) {
+  const p = { version, ...draft };
   const { provider, customer, joint, service, cutoff, closes } = p,
     people = [provider, customer, joint];
   check(
@@ -160,7 +204,7 @@ export function offer(p, sequence) {
       p.price >= limits.minPrice &&
       p.price <= limits.maxPrice &&
       p.price % cent === 0n,
-    "Choose 1 to 20 visits at 0.10 to 9999.99 XLM each.",
+    "Choose 1 to 20 visits at 0.10 to 9999.99 each.",
   );
   const signer = (signer) => Operation.setOptions({ source: joint, signer }),
     authorized = (t) => signer({ preAuthTx: t.hash(), weight: 2 });
@@ -169,9 +213,12 @@ export function offer(p, sequence) {
     sequence,
     until: closes,
     maxLedger: p.maxLedger,
-    memo: `U5/${service}/${cutoff}/${p.visits}/${xlm(p.price).slice(0, -5)}`,
+    memo: `U${p.version}/${service}/${cutoff}/${p.visits}/${xlm(p.price).slice(0, -5)}`,
     ops: [
-      Operation.createAccount({ destination: joint, startingBalance: deposit }),
+      Operation.createAccount({
+        destination: joint,
+        startingBalance: depositOf(p),
+      }),
       signer({ ed25519PublicKey: customer, weight: 1 }),
       signer({ ed25519PublicKey: provider, weight: 1 }),
       authorized(purchase(p)),
@@ -189,6 +236,8 @@ export function offer(p, sequence) {
         asset: native,
         amount: "0.0000001",
       }),
+      // The business is paid in USDC, so its wallet has to accept it.
+      ...(separate(p) ? [Operation.changeTrust({ asset: usdc })] : []),
     ],
   });
 }
@@ -198,11 +247,11 @@ export function terms(t) {
     "/",
   );
   check(
-    prefix === "U5" && /^\d{1,4}\.\d\d$/.test(price),
+    /^U[56]$/.test(prefix) && /^\d{1,4}\.\d\d$/.test(price),
     "Offer terms do not match.",
   );
   const p = {
-    version,
+    version: Number(prefix[1]),
     service: Number(service),
     cutoff: Number(cutoff),
     visits: Number(visits),
@@ -235,13 +284,7 @@ export function visit(p, index, sequence) {
     sequence,
     until: p.cutoff - 1,
     ops: [
-      claim(p.joint, balances(p)[index]),
-      Operation.payment({
-        source: p.joint,
-        destination: p.provider,
-        asset: native,
-        amount: xlm(p.price),
-      }),
+      ...pay(p, [balances(p)[index]], p.provider),
       authorize(settlement(p, index), 0),
       authorize(settlement(p, index + 1)),
     ],
@@ -277,7 +320,7 @@ export function ending(p, ids, sequence) {
     sequence,
     until: ids.length ? p.cutoff - 1 : 0,
     minLedger: p.maxLedger + 1,
-    ops: refund(p, ids),
+    ops: [...pay(p, ids, p.customer), merge(p)],
   });
 }
 // After the end date only a deposit can be left to agree on.
@@ -305,69 +348,79 @@ export function approveEnding(p, t, address) {
     "The other person has to agree to this.",
   );
 }
+const claimedAlone = (p) => inState(p, "Recovered").length > 0;
+// The customer's wallet can't take the money, or part of it was already
+// claimed, so the settlement can only fail.
+export const futile = (p) => !!p.blocked || claimedAlone(p);
+
 // The authorized transaction that can run right now, if there is one. It
 // carries its own approval, so whoever sends it signs nothing.
 export function due(p) {
-  if (
-    p.version < 2 ||
-    p.merged ||
-    p.spent ||
-    p.blocked ||
-    p.ledger <= p.maxLedger
-  )
+  if (p.version < 2 || p.merged || p.lost || p.ledger <= p.maxLedger)
     return null;
   // On an older pass only the deposit returns by itself.
-  if (older(p)) return p.now >= p.cutoff ? legacy.mergeReserve(p) : null;
-  if (!p.rows) return p.now >= p.closes ? release(p) : null;
-  const left = unused(p).length;
-  if (left && p.now < p.cutoff) return null;
-  // Once the customer has claimed alone, the settlement can only fail.
-  return used(p) + left === p.visits ? settlement(p, used(p)) : null;
+  if (older(p))
+    return p.now >= p.cutoff && !p.spent ? legacy.mergeReserve(p) : null;
+  if (!p.rows) return p.now >= p.closes && !p.away ? release(p) : null;
+  if (p.spent) return separate(p) && !p.away ? depositReturn(p) : null;
+  if (used(p) === p.visits) return p.away ? null : settlement(p, p.visits);
+  if (p.now < p.cutoff) return null;
+  // In format 6 a futile settlement still frees the deposit, and it costs the
+  // customer nothing once they can claim alone.
+  if (futile(p) && !(separate(p) && p.now >= fallback(p))) return null;
+  return settlement(p, used(p));
 }
+// The refund can't arrive by itself, so the customer claims it alone.
+export const byHand = (p) =>
+  p.now >= p.cutoff &&
+  unused(p).length > 0 &&
+  (older(p) || !!p.merged || !!p.spent || futile(p));
 // The deposit missed its automatic return, so it takes both people to free it.
 export const stranded = (p) =>
   !!p.rows &&
   !p.merged &&
   p.now >= p.cutoff &&
-  (p.spent ||
-    p.blocked ||
-    (!older(p) && p.rows.some((r) => r.state === "Recovered")));
-// Returns true when the settlement was already used up by a failed attempt.
-export function verifyJoint(p, account, settledVisits) {
-  const expected = new Map([
-    [p.customer, 1],
-    [p.provider, 1],
-  ]);
-  const preAuth = (t) => StrKey.encodePreAuthTx(t.hash());
-  const current = preAuth(settlement(p, settledVisits ?? 0));
-  expected.set(current, 2);
-  if (settledVisits == null) {
-    expected.set(preAuth(purchase(p)), 2);
-    expected.set(preAuth(release(p)), 2);
-  }
-  const live = account.signers.filter((s) => s.weight > 0),
-    spent = !live.some((s) => s.key === current);
+  (!!p.lost || (!separate(p) && (!!p.spent || futile(p))));
+// Returns how many of the authorized transactions were already used up. Each
+// works once, even when it fails, and they can only be used in this order.
+export function verifyJoint(p, account, paid) {
+  const bought = paid != null,
+    authorized = !bought
+      ? [release(p), purchase(p), settlement(p, 0)]
+      : separate(p)
+        ? [settlement(p, paid), depositReturn(p)]
+        : [settlement(p, paid)];
+  const keys = authorized.map((t) => StrKey.encodePreAuthTx(t.hash())),
+    live = account.signers.filter((s) => s.weight > 0),
+    has = (key, weight) =>
+      live.some((s) => s.key === key && s.weight === weight);
+  let gone = 0;
+  while (gone < (bought ? keys.length : 1) && !has(keys[gone], 2)) gone++;
   check(
     account.id === p.joint &&
-      live.length === expected.size - (spent ? 1 : 0) &&
-      live.every((s) => expected.get(s.key) === s.weight) &&
+      live.length === 2 + keys.length - gone &&
+      [p.customer, p.provider].every((key) => has(key, 1)) &&
+      keys.slice(gone).every((key) => has(key, 2)) &&
       ["low_threshold", "med_threshold", "high_threshold"].every(
         (k) => account.thresholds[k] === 2,
       ),
     "Joint account authority changed.",
   );
-  return spent;
+  return gone;
 }
 // Names what a transaction of the joint account did to one visit.
 function outcome(p, index, t) {
   const same = (other) => digest(t) === digest(other),
     ids = claimed(t);
-  if (isEnding(t))
-    return same(settlement(p, p.visits - ids.length)) ||
-      same(ending(p, ids, t.sequence))
-      ? "Refunded"
-      : "Needs review";
-  return same(visit(p, index, t.sequence)) ? "Paid" : "Needs review";
+  if (
+    same(settlement(p, p.visits - ids.length)) ||
+    same(ending(p, ids, t.sequence))
+  )
+    return "Refunded";
+  return BigInt(t.sequence) < start(p) + last &&
+    same(visit(p, index, t.sequence))
+    ? "Paid"
+    : "Needs review";
 }
 async function readRows(p, txs) {
   const ids = balances(p),
@@ -415,25 +468,34 @@ async function readPass(p) {
     result.rows = await readRows(p, txs);
     result.funding = digest(bought);
   }
+  const settledAs = bought && digest(settlement(p, used(result)));
+  result.automatic = txs.some((t) => digest(t) === settledAs);
   if (closed) {
-    const h = digest(closed);
-    result.merged = h;
-    result.returned = await deposited(p, h);
-    result.automatic =
-      !!bought &&
-      h === digest(settlement(p, p.visits - claimed(closed).length));
+    result.merged = digest(closed);
+    result.returned = await deposited(p, result.merged);
     return result;
   }
-  const account = await network.loadAccount(p.joint);
+  const account = await network.loadAccount(p.joint),
+    gone = verifyJoint(p, account, bought ? used(result) : undefined);
   result.sequence = account.sequence;
-  result.spent = verifyJoint(p, account, bought ? used(result) : undefined);
-  // The refund and the deposit travel together, so a closed wallet on either
-  // side stops both. The customer then claims alone.
-  if (bought && result.now >= p.cutoff)
-    result.blocked = !(
-      await Promise.all([p.provider, p.customer].map(exists))
-    ).every(Boolean);
-  return result;
+  result.spent = gone > 0;
+  result.lost = gone > (bought && separate(p) ? 1 : 0);
+  return Object.assign(result, await obstacles(result));
+}
+// A closed wallet, or one that stopped accepting USDC, makes a payment fail.
+// Look before anything is sent, because each authorization works only once.
+async function obstacles(p) {
+  const ends = p.rows ? p.cutoff : p.closes;
+  if (p.now < ends && (!p.rows || unused(p).length)) return {};
+  const owed = p.price * BigInt(unused(p).length),
+    [business, customer] = await Promise.all([
+      exists(p.provider),
+      !owed || receives(p.customer, assetOf(p), owed),
+    ]);
+  return {
+    away: !business,
+    blocked: !customer || (!separate(p) && !!p.rows && !business),
+  };
 }
 export async function read(hash) {
   check(
@@ -443,7 +505,7 @@ export async function read(hash) {
   const r = await network.transactions().transaction(hash).call(),
     t = parse(r.envelope_xdr);
   check(r.successful && digest(t) === hash);
-  if (!String(t.memo.value).startsWith("U5/")) return legacy.read(r, t);
+  if (!/^U[56]\//.test(String(t.memo.value))) return legacy.read(r, t);
   const p = terms(t),
     created = Date.parse(r.created_at) / 1000;
   check(
@@ -451,7 +513,7 @@ export async function read(hash) {
     "Offer exceeds the maximum Testnet window.",
   );
   check(
-    p.maxLedger > r.ledger_attr && p.maxLedger <= r.ledger_attr + 12,
+    p.maxLedger > r.ledger_attr && p.maxLedger <= r.ledger_attr + patience(p),
     "Unexpected setup window.",
   );
   return readPass(p);

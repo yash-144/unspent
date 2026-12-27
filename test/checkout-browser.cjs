@@ -91,8 +91,10 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
     console.log(offer);
     await b.goto(offer);
     await title(b, "Check the offer");
-    await click(b, "Lock 6 XLM");
-    await title(b, "6 XLM unspent");
+    // This wallet has never held USDC. The page swaps test XLM for it.
+    await click(b, "Get 6 test USDC");
+    await click(b, "Lock 6 USDC");
+    await title(b, "6 USDC unspent");
     console.log("funded");
     // The provider's open page polls Stellar and notices the funding.
     await click(a, "Ask for payment for visit 1");
@@ -109,20 +111,20 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
     await b.goto(req);
     await click(b, "Not yet");
     // Declining reloads the pass without the request.
-    await button(b, "Pay 2 XLM now").waitFor({ state: "detached" });
-    await title(b, "6 XLM unspent");
+    await button(b, "Pay 2 USDC now").waitFor({ state: "detached" });
+    await title(b, "6 USDC unspent");
     await see(b, "Not used");
     console.log("declined");
     await b.goto(req);
-    await click(b, "Pay 2 XLM now");
-    await title(b, "4 XLM unspent");
+    await click(b, "Pay 2 USDC now");
+    await title(b, "4 USDC unspent");
     await see(b, "Visit 1 paid");
     await see(b, "Paid");
     console.log("paid");
     await b.reload();
-    await title(b, "4 XLM unspent");
+    await title(b, "4 USDC unspent");
     await see(b, "Visit 1 paid");
-    await title(a, "2 XLM earned");
+    await title(a, "2 USDC earned");
     await see(a, "Paid");
     const { read } = await import("../checkout/protocol.mjs");
     const pack = await read(offer.split("#")[1]);
@@ -134,7 +136,7 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
     await b.goto(req);
     await b.reload();
     await see(b, "Visit 1 paid");
-    assert.equal(await button(b, "Pay 2 XLM now").count(), 0);
+    assert.equal(await button(b, "Pay 2 USDC now").count(), 0);
     // Everyone closes the pass, so nobody sends the automatic refund. The
     // customer still recovers alone, on a page that shares no checkout code.
     const pass = a.url();
@@ -157,15 +159,10 @@ const button = (p, name) => p.getByRole("button", { name, exact: true }),
     await click(b, "Approve in Varial");
     await b.getByText(/You got .* back/).waitFor();
     await b.getByText(/no money to take back/).waitFor();
-    // The automatic return is no longer possible, so the deposit needs both.
+    // The refund can only fail now, and that frees the deposit. The page does
+    // both by itself, without asking the customer for anything.
     await a.goto(pass);
     await title(a, "All done");
-    await see(a, "Your deposit didn’t come back");
-    await click(a, "Ask for my deposit back");
-    const link = await a.getByLabel("Link to agree").inputValue();
-    await b.goto(link);
-    await click(b, "Agree and return the deposit");
-    await title(b, "All done");
     await see(a, "Deposit returned");
     const closed = await read(offer.split("#")[1]);
     assert.ok(closed.merged);

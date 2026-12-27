@@ -82,7 +82,7 @@ export function offer(p, seq) {
         p.price >= limits.minPrice &&
         p.price <= limits.maxPrice &&
         p.price % cent === 0n,
-      "Choose 1 to 20 visits at 0.10 to 9999.99 XLM each.",
+      "Choose 1 to 20 visits at 0.10 to 9999.99 each.",
     );
   else
     check(

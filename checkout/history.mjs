@@ -15,13 +15,17 @@ export function remembered(address) {
 const save = (address, offers) =>
   localStorage.setItem(slot(address), JSON.stringify(offers));
 
-export function remember(address, { hash, service, visits, price, duration }) {
+export function remember(
+  address,
+  { hash, service, visits, price, duration, unit },
+) {
   save(address, [
     {
       hash,
       service,
       visits,
       price: String(price),
+      unit,
       opens: Date.now() + duration * 1000,
     },
     ...remembered(address).filter((o) => o.hash !== hash),

@@ -3,13 +3,24 @@
 import assert from "node:assert/strict";
 import { Keypair, Operation } from "@stellar/stellar-sdk";
 import { send as pay } from "../demo/net.mjs";
-import { discover, prepare, submit as recover } from "../recovery/ledger.mjs";
+import {
+  discover,
+  prepare,
+  submit as recover,
+  usdc,
+  xlm,
+} from "../recovery/ledger.mjs";
 import * as legacy from "../checkout/legacy.mjs";
 import { sweep } from "../checkout/keeper.mjs";
-import { sendDue } from "../checkout/refund.mjs";
+import { sendDue, settleAll } from "../checkout/refund.mjs";
+import { openLine } from "../checkout/usdc.mjs";
 import {
   approveEnding,
+  build,
+  byHand,
   clock,
+  depositReturn,
+  digest,
   due,
   ending,
   fallback,
@@ -26,6 +37,7 @@ import {
 import {
   approve,
   checkIn,
+  dollars,
   free,
   load,
   month,
@@ -57,19 +69,21 @@ async function automatic() {
   await checkIn(pass);
   const p = await read(pass.hash);
   await rejected("one alone", visit(p, 1, next(p)), "tx_bad_auth", provider);
-  const before = [await free(customer), await free(provider)];
+  const before = await Promise.all([customer, provider].map(free)),
+    paid = await dollars(customer);
   await until(({ now }) => now >= p.cutoff + 1);
+  // The deposit cannot leave first.
+  await rejected("deposit first", depositReturn(p), "tx_bad_seq");
   // The replaced settlement would refund the visit already paid.
   await rejected("replaced refund", settlement(p, 0), "tx_bad_auth");
   assert.ok((await sweep()).includes(pass.hash));
   const done = await read(pass.hash);
   assert.deepEqual(await states(pass), ["Paid", "Refunded", "Refunded"]);
   assert.ok(done.automatic);
-  // Two visits plus the four reserves they had locked, with no fee at all.
-  assert.equal(
-    (await free(customer)) - before[0],
-    2n * p.price + 4n * p.reserve,
-  );
+  // Two visits and the four reserves they had locked, with no fee at all.
+  assert.equal((await dollars(customer)) - paid, 2n * p.price);
+  assert.equal((await free(customer)) - before[0], 4n * p.reserve);
+  assert.equal(await dollars(provider), p.price);
   assert.equal((await free(provider)) - before[1], done.returned);
   assert.equal(due(done), null);
   return pass.hash;
@@ -143,45 +157,92 @@ async function several() {
   await assert.rejects(approve(passes[0], open[0]), /already used/);
   return passes.map((p) => p.hash);
 }
-// The provider closes their account and someone still broadcasts the refund.
-// It fails and cannot run again. The customer must still recover alone, and
-// both people must still be able to free the deposit.
+const usdcLine = (limit) => Operation.changeTrust({ asset: usdc, limit });
+// The business closes its wallet for good. The refund must arrive anyway, on
+// time and with nobody signing. The deposit waits for the business to return.
 async function closedProvider() {
   const [provider, customer, heir] = await people(3),
     pass = await sell("closed provider", provider, customer, 2, 100);
   await pay("provider closes their account", provider, [
+    usdcLine("0"),
     Operation.accountMerge({ destination: heir.publicKey() }),
   ]);
+  const paid = await dollars(customer);
   await until(
     ({ now, ledger }) => now > pass.p.cutoff && ledger > pass.p.maxLedger,
   );
-  // Found before anyone sends it, so the page can offer the way out.
-  const found = await read(pass.hash);
-  assert.ok(found.blocked && stranded(found) && !due(found));
-  await assert.rejects(sendDue(found));
-  await rejected("forced refund", settlement(pass.p, 0), "op_no_account");
+  const [refund] = await settleAll(pass.hash);
+  assert.equal(refund, digest(settlement(pass.p, 0)));
   const p = await read(pass.hash);
-  assert.ok(p.spent && stranded(p) && !due(p));
-  await until(({ now }) => now > fallback(p));
-  // Only the independent recovery code from here.
-  const { entries } = await discover(customer.publicKey());
-  assert.equal(entries.length, 2);
-  const intent = await prepare(customer.publicKey(), entries);
-  intent.unsigned.sign(customer);
-  await recover(intent, intent.unsigned.toXDR());
-  assert.deepEqual(await states(pass), ["Recovered", "Recovered"]);
+  assert.ok(p.automatic && p.away && !p.merged && !due(p) && !byHand(p));
+  assert.deepEqual(await states(pass), ["Refunded", "Refunded"]);
+  assert.equal((await dollars(customer)) - paid, 2n * p.price);
   await pay("provider account restored", heir, [
     Operation.createAccount({
       destination: provider.publicKey(),
       startingBalance: "5",
     }),
   ]);
-  const q = await read(pass.hash),
-    t = ending(q, [], next(q));
-  t.sign(provider);
-  approveEnding(q, t, q.customer);
-  await submit("deposit freed by agreement", t, customer);
+  assert.equal((await settleAll(pass.hash)).length, 1);
   assert.ok((await read(pass.hash)).merged);
+  return pass.hash;
+}
+// The customer stopped accepting USDC. The refund waits instead of being
+// wasted, and goes out once they turn it back on.
+async function wontReceive() {
+  const [provider, customer] = await people(2),
+    pass = await sell("won't receive", provider, customer, 2, 100),
+    rest = await dollars(customer);
+  await pay("customer removes USDC", customer, [
+    Operation.payment({
+      destination: provider.publicKey(),
+      asset: usdc,
+      amount: xlm(rest),
+    }),
+    usdcLine("0"),
+  ]);
+  await until(
+    ({ now, ledger }) => now > pass.p.cutoff && ledger > pass.p.maxLedger,
+  );
+  const p = await read(pass.hash);
+  assert.ok(p.blocked && byHand(p) && !due(p) && !stranded(p));
+  await submit(
+    "customer accepts USDC again",
+    await openLine(customer.publicKey()),
+    customer,
+  );
+  assert.equal((await settleAll(pass.hash)).length, 2);
+  assert.ok((await read(pass.hash)).automatic);
+  assert.equal(await dollars(customer), 2n * p.price);
+  return pass.hash;
+}
+// Nobody sent the refund, so the customer claims alone, with only the
+// independent recovery code and a wallet that removed USDC. The deposit must
+// still come back without their help.
+async function alone() {
+  const [provider, customer] = await people(2),
+    pass = await sell("alone", provider, customer, 2, 100),
+    rest = await dollars(customer);
+  await pay("customer empties and removes USDC", customer, [
+    Operation.payment({
+      destination: provider.publicKey(),
+      asset: usdc,
+      amount: xlm(rest),
+    }),
+    usdcLine("0"),
+  ]);
+  await until(({ now }) => now > fallback(pass.p));
+  const { entries } = await discover(customer.publicKey());
+  assert.equal(entries.length, 2);
+  const intent = await prepare(customer.publicKey(), entries);
+  intent.unsigned.sign(customer);
+  await recover(intent, intent.unsigned.toXDR());
+  assert.equal(await dollars(customer), 2n * pass.p.price);
+  assert.deepEqual(await states(pass), ["Recovered", "Recovered"]);
+  assert.equal((await settleAll(pass.hash)).length, 2);
+  const done = await read(pass.hash);
+  assert.ok(done.merged && !done.automatic);
+  assert.deepEqual(await states(pass), ["Recovered", "Recovered"]);
   return pass.hash;
 }
 // Twenty visits, nineteen refunded in one transaction.
@@ -189,23 +250,57 @@ async function largest() {
   const [provider, customer] = await people(2),
     pass = await sell("largest", provider, customer, 20, 100);
   await checkIn(pass);
+  // A coin left in the joint account would stop it from ever being closed.
+  await rejected(
+    "stranger sends USDC to the joint account",
+    build({
+      source: customer.publicKey(),
+      sequence: next(await load(customer)),
+      ops: [
+        Operation.payment({
+          destination: pass.p.joint,
+          asset: usdc,
+          amount: "0.0000001",
+        }),
+      ],
+    }),
+    "op_no_trust",
+    customer,
+  );
+  const before = await dollars(customer);
+  await until(
+    ({ now, ledger }) => now > pass.p.cutoff && ledger > pass.p.maxLedger,
+  );
+  await settleAll(pass.hash).catch(async (e) => {
+    // The keeper in this run may have sent it first.
+    if (!(await read(pass.hash)).merged) throw e;
+  });
+  assert.equal((await dollars(customer)) - before, 19n * pass.p.price);
+  assert.equal((await states(pass)).filter((s) => s === "Refunded").length, 19);
+  return pass.hash;
+}
+// Format 5 was priced in XLM and paid the refund and deposit together.
+async function format5() {
+  const [provider, customer] = await people(2),
+    pass = await sell("format 5", provider, customer, 3, 100, 5);
+  await checkIn(pass);
   const before = await free(customer);
   await until(
     ({ now, ledger }) => now > pass.p.cutoff && ledger > pass.p.maxLedger,
   );
-  const p = await read(pass.hash);
-  await sendDue(p).catch(async (e) => {
-    // The keeper in this run may have sent it first.
+  await settleAll(pass.hash).catch(async (e) => {
     if (!(await read(pass.hash)).merged) throw e;
   });
+  const done = await read(pass.hash);
+  assert.ok(done.automatic && done.merged === digest(settlement(done, 1)));
+  assert.deepEqual(await states(pass), ["Paid", "Refunded", "Refunded"]);
   assert.equal(
     (await free(customer)) - before,
-    19n * (p.price + 2n * p.reserve),
+    2n * done.price + 4n * done.reserve,
   );
-  assert.equal((await states(pass)).filter((s) => s === "Refunded").length, 19);
   return pass.hash;
 }
-// A pass in the previous format can still be used to the end. Its deposit
+// A pass from before automatic refunds can still be used to the end. Its deposit
 // returns by itself, and the customer claims the rest.
 async function older() {
   const [provider, customer] = await people(2),
@@ -260,7 +355,10 @@ const runs = {
   agreed,
   several,
   closedProvider,
+  wontReceive,
+  alone,
   largest,
+  format5,
 };
 const chosen = process.argv.slice(2);
 const entries = Object.entries(runs).filter(

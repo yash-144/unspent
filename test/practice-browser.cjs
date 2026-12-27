@@ -10,12 +10,12 @@ const base = process.env.BASE || "http://127.0.0.1:4175/",
   width = Number(process.env.WIDTH || 390);
 // SERVICE=Appointments picks another service.
 // END=customer or END=provider ends the pass by agreement after one payment.
-// PACKAGE=10x40.5x30 sells ten visits at 40.5 XLM over 30 days. The run then
+// PACKAGE=10x40.5x30 sells ten visits at 40.5 USDC over 30 days. The run then
 // stops after one payment, because its deadline is a month away.
 const [visits, price, days] = (process.env.PACKAGE || "3x2")
   .split("x")
   .map(Number);
-const xlm = (n) => String(n * price) + " XLM";
+const cost = (n) => String(n * price) + " USDC";
 
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -66,7 +66,7 @@ const xlm = (n) => String(n * price) + " XLM";
       await p.getByRole("combobox", { name: "End date" }).click();
       await p.getByText("Pick a number of days", { exact: true }).click();
       await p.getByLabel("Days", { exact: true }).fill(String(days));
-      await p.getByText(xlm(visits), { exact: true }).waitFor();
+      await p.getByText(cost(visits), { exact: true }).waitFor();
     }
     await stage("create");
     await click("Create offer");
@@ -75,24 +75,24 @@ const xlm = (n) => String(n * price) + " XLM";
     await click("Continue as customer");
     await title("Check the offer");
     await stage("review");
-    await click("Lock " + xlm(visits));
-    await title(xlm(visits) + " unspent");
+    await click("Lock " + cost(visits));
+    await title(cost(visits) + " unspent");
     await stage("funded");
     // Demo keys and the active side survive a reload.
     await p.reload();
-    await title(xlm(visits) + " unspent");
+    await title(cost(visits) + " unspent");
     await click("Continue as business");
     await click("Ask for payment for visit 1");
     await p.getByLabel("Payment link").waitFor();
     await stage("requested");
     await click("Continue as customer");
-    await button("Pay " + xlm(1) + " now").waitFor();
+    await button("Pay " + cost(1) + " now").waitFor();
     await stage("approve");
     await click("Not yet");
-    await title(xlm(visits) + " unspent");
+    await title(cost(visits) + " unspent");
     await p.goBack();
-    await click("Pay " + xlm(1) + " now");
-    await title(xlm(visits - 1) + " unspent");
+    await click("Pay " + cost(1) + " now");
+    await title(cost(visits - 1) + " unspent");
     await p.getByText("Visit 1 paid").waitFor();
     await stage("paid");
     const offer = p.url().split("~")[0];
@@ -107,22 +107,22 @@ const xlm = (n) => String(n * price) + " XLM";
       await side(end);
       await click(
         end === "customer"
-          ? "Ask for " + xlm(visits - 1) + " back"
-          : "Offer to refund " + xlm(visits - 1),
+          ? "Ask for " + cost(visits - 1) + " back"
+          : "Offer to refund " + cost(visits - 1),
       );
       await p.getByLabel("Link to agree").waitFor();
       await stage("proposed");
       await click("Continue as " + (other === "provider" ? "business" : other));
-      await button("Agree and refund " + xlm(visits - 1)).waitFor();
+      await button("Agree and refund " + cost(visits - 1)).waitFor();
       await stage("agree");
       await click("Keep the pass");
       await title(
         other === "provider"
-          ? xlm(1) + " earned"
-          : xlm(visits - 1) + " unspent",
+          ? cost(1) + " earned"
+          : cost(visits - 1) + " unspent",
       );
       await p.goBack();
-      await click("Agree and refund " + xlm(visits - 1));
+      await click("Agree and refund " + cost(visits - 1));
       await title("You both agreed to stop");
       await side("provider");
       await p.getByText("Deposit returned", { exact: true }).first().waitFor();
@@ -139,7 +139,7 @@ const xlm = (n) => String(n * price) + " XLM";
       await p.getByText("Your offers").waitFor();
       await stage("offers");
       await p.locator(`a[href="#${offer.split("#")[1]}"]`).click();
-      await title(xlm(1) + " earned");
+      await title(cost(1) + " earned");
       assert.deepEqual(crashes, []);
       console.log("PASSED", offer);
       return;
@@ -149,12 +149,12 @@ const xlm = (n) => String(n * price) + " XLM";
     await p.getByText("Anyone can send it").waitFor();
     await stage("approved");
     await p
-      .getByRole("heading", { level: 1, name: "You got 4 XLM back" })
+      .getByRole("heading", { level: 1, name: "You got 4 USDC back" })
       .waitFor({ timeout: 330000 });
     await stage("refunded");
     await p.getByText("Business", { exact: true }).first().click();
     await p.getByText("Deposit returned", { exact: true }).first().waitFor();
-    await title("4 XLM went back");
+    await title("4 USDC went back");
     await stage("closed");
     // Nothing is left for the independent page to find.
     await p.getByText("Money IDs").click();

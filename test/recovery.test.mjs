@@ -9,11 +9,14 @@ import {
 } from "@stellar/stellar-sdk";
 import {
   classify,
+  lessFee,
+  money,
   reconcile,
   pages,
   prepare,
   validateSigned,
   spendable,
+  usdc,
   xlm,
 } from "../recovery/ledger.mjs";
 const k = Keypair.random(),
@@ -31,7 +34,8 @@ const row = {
   ],
 };
 const item = classify(row, a);
-function server(offset = 0) {
+const dollars = { ...row, asset: usdc.toString(), id: id.replace(/af$/, "b0") };
+function server(offset = 0, lines = []) {
   const ledger = {
     closed_at: new Date(Date.parse(cutoff) + offset).toISOString(),
     sequence: 1,
@@ -51,7 +55,9 @@ function server(offset = 0) {
     claimableBalances() {
       return this;
     },
-    claimableBalance: () => ({ call: async () => row }),
+    claimableBalance: (wanted) => ({
+      call: async () => (wanted === dollars.id ? dollars : row),
+    }),
     loadAccount: async () =>
       Object.assign(new Account(a, "1"), {
         balances: [
@@ -60,6 +66,7 @@ function server(offset = 0) {
             balance: "10.0000000",
             selling_liabilities: "0.0000000",
           },
+          ...lines,
         ],
         num_sponsoring: 1,
         num_sponsored: 0,
@@ -81,8 +88,12 @@ test("read all pages, deduplicate and reject looping cursors", async () => {
     /Incomplete/,
   );
 });
-test("only symmetrical timed XLM entries for this customer qualify", () => {
+test("only symmetrical timed entries in XLM or Circle's USDC qualify", () => {
   assert.equal(item.amount, "3.0000000");
+  assert.equal(item.unit, "XLM");
+  assert.equal(classify(dollars, a).unit, "USDC");
+  for (const asset of [`USDC:${a}`, "toString", undefined])
+    assert.equal(classify({ ...row, asset }, a), null);
   assert.equal(classify(row, j.publicKey()), null);
   assert.equal(classify({ ...row, asset: "other" }, a), null);
   const edited = structuredClone(row);
@@ -113,12 +124,31 @@ test("a balance the joint account can always claim keeps the customer's date", (
 test("T-1 rejected, T and T+1 allowed, stale and duplicate records rejected", async () => {
   await assert.rejects(prepare(a, [item], server(-1000)), /too early/);
   for (const offset of [0, 1000])
-    assert.equal((await prepare(a, [item], server(offset))).gross, 30000000n);
+    assert.deepEqual((await prepare(a, [item], server(offset))).gross, [
+      { unit: "XLM", amount: 30000000n },
+    ]);
   await assert.rejects(prepare(a, [item, item], server()), /distinct/);
   await assert.rejects(
     prepare(a, [{ ...item, amount: "2" }], server()),
     /changed/,
   );
+});
+test("a USDC claim arrives in full and turns USDC back on if needed", async () => {
+  const both = [item, classify(dollars, a)],
+    types = (intent) => intent.unsigned.operations.map((o) => o.type),
+    claims = ["claimClaimableBalance", "claimClaimableBalance"];
+  const without = await prepare(a, both, server());
+  assert.deepEqual(types(without), ["changeTrust", ...claims]);
+  assert.equal(without.cap, 3000n);
+  assert.equal(money(without.gross), "3 XLM and 3 USDC");
+  // Only the XLM pays the fee.
+  assert.equal(
+    money(lessFee(without.gross, without.cap)),
+    "2.9997 XLM and 3 USDC",
+  );
+  const line = { asset_code: usdc.code, asset_issuer: usdc.issuer },
+    ready = await prepare(a, both, server(0, [line]));
+  assert.deepEqual(types(ready), claims);
 });
 test("a signed transaction must match the reviewed intent and customer", async () => {
   const intent = await prepare(a, [item], server());
@@ -155,7 +185,7 @@ test("fee check includes sponsorship reserves and liabilities", async () => {
 test("uncertain claim stays locked until receipt or ledger expiry", async () => {
   const intent = {
     hash: "abc",
-    gross: 10000n,
+    gross: [{ unit: "XLM", amount: 10000n }],
     cap: 1000n,
     unsigned: { timeBounds: { maxTime: Date.parse(cutoff) / 1000 } },
   };
@@ -190,7 +220,9 @@ test("uncertain claim stays locked until receipt or ledger expiry", async () => 
   time += 5000;
   assert.equal(await reconcile(intent, server), null);
   result = { hash: "abc", successful: true, fee_charged: "100" };
-  assert.equal((await reconcile(intent, server)).net, 9900n);
+  assert.deepEqual((await reconcile(intent, server)).net, [
+    { unit: "XLM", amount: 9900n },
+  ]);
   result.hash = "other";
   await assert.rejects(reconcile(intent, server), /receipt/);
 });

@@ -1,14 +1,23 @@
 // Builds, signs and submits each checkout step. Every step rereads the ledger
 // and rechecks eligibility, so a stale screen cannot authorize a transaction.
 import { Keypair } from "@stellar/stellar-sdk";
-import { network, short, spendable } from "../recovery/ledger.mjs";
+import {
+  accepts,
+  holds,
+  network,
+  short,
+  spendable,
+  usdc,
+} from "../recovery/ledger.mjs";
 import { stroops } from "../demo/terms.mjs";
 import { openRegistry } from "./registry.mjs";
+import { openLine, swapFor } from "./usdc.mjs";
 import { sign } from "./wallet.mjs";
 import { reclaimTicket } from "./legacy.mjs";
 import {
   approveEnding,
   approveRequest,
+  assetOf,
   check,
   clock,
   closing,
@@ -19,16 +28,38 @@ import {
   offer,
   older,
   parse,
+  patience,
   purchase,
   read,
+  receives,
   refundable,
   total,
+  unit,
   unused,
+  version,
 } from "./protocol.mjs";
 
-// What the customer must have free to buy, in stroops. The deposit pays the
-// network fees, so this is the price and the reserves that come back.
-export const needed = (p) => total(p) + 2n * BigInt(p.visits) * p.reserve;
+// The network holds this much of the customer's XLM while the money is locked.
+// It comes back. The deposit pays every fee.
+export const held = (p) => 2n * BigInt(p.visits) * p.reserve;
+// What the customer's wallet still lacks to buy, in stroops.
+export async function missing(p, address) {
+  const account = await network.loadAccount(address),
+    lacks = (need, has) => (need > has ? need - has : 0n);
+  return unit(p) === "XLM"
+    ? {
+        xlm: lacks(total(p) + held(p), spendable(account, p.reserve)),
+        usdc: 0n,
+      }
+    : {
+        xlm: lacks(held(p), spendable(account, p.reserve)),
+        usdc: lacks(total(p), holds(account, usdc)),
+      };
+}
+export const getUsdc = async (address, amount) =>
+  sign(await swapFor(address, amount), address);
+export const acceptUsdc = async (address) =>
+  sign(await openLine(address), address);
 
 export async function createOffer({
   address,
@@ -37,12 +68,17 @@ export async function createOffer({
   duration,
   visits,
   price,
+  quick,
 }) {
   await openRegistry();
   const account = await network.loadAccount(address),
     { now, reserve, ledger } = await clock();
-  // The deposit, the registry stroop and the fee.
-  const cost = stroops(deposit + "00000") + 1n + 8000n;
+  // The deposit, the registry stroop, the fee and room to accept USDC.
+  const cost =
+    stroops(deposit + "00000") +
+    1n +
+    9000n +
+    (accepts(account, usdc) ? 0n : reserve);
   check(
     reserve === 5000000n,
     "Stellar’s network rules changed, so we can’t make new offers yet.",
@@ -62,7 +98,9 @@ export async function createOffer({
       price,
       cutoff: now + duration,
       closes: closing(now, duration),
-      maxLedger: ledger + 12,
+      // A person needs time to read what a wallet shows. The demo signs at once,
+      // and a shorter window lets it refund early sooner.
+      maxLedger: ledger + (quick ? 12 : patience({ version })),
     },
     next(account),
   );
@@ -78,8 +116,7 @@ async function open(hash) {
   return p;
 }
 export async function buy(hash, address, quotedReserve) {
-  const account = await network.loadAccount(address),
-    p = await open(hash);
+  const p = await open(hash);
   check(
     !p.merged && !p.rows && p.customer === address && p.now < p.closes,
     "This offer was already bought, or it’s too late to buy it.",
@@ -92,9 +129,12 @@ export async function buy(hash, address, quotedReserve) {
     p.reserve === quotedReserve,
     "The amount you need has changed. Refresh and check it again.",
   );
+  const lacks = await missing(p, address);
   check(
-    spendable(account, p.reserve) >= needed(p),
-    `You need ${short(needed(p))} XLM in this wallet to buy this package.`,
+    !lacks.usdc && !lacks.xlm,
+    lacks.usdc
+      ? `This wallet needs ${short(lacks.usdc)} more USDC to buy this package.`
+      : `This wallet needs ${short(lacks.xlm)} more XLM to buy this package.`,
   );
   return sign(purchase(p), address);
 }
@@ -103,6 +143,10 @@ async function openVisit(hash) {
   check(
     p.now < p.cutoff && unused(p).length > 0,
     "Every visit is paid, or the end date has passed.",
+  );
+  check(
+    await receives(p.provider, assetOf(p), p.price),
+    `The business’s wallet can’t receive ${unit(p)} right now. Nothing was paid.`,
   );
   return p;
 }
@@ -124,7 +168,7 @@ async function openEnding(hash) {
   check(p.rows && !p.merged, "This pass is already closed.");
   check(
     p.ledger > p.maxLedger,
-    "This offer is less than a minute old. Try again in a moment.",
+    "This offer is too new to close. Try again in a minute or two.",
   );
   return p;
 }
@@ -141,6 +185,11 @@ export async function agreeEnding(hash, xdr, address) {
   const p = await openEnding(hash),
     t = parse(xdr);
   approveEnding(p, t, address);
+  const owed = p.price * BigInt(refundable(p).length);
+  check(
+    !owed || (await receives(p.customer, assetOf(p), owed)),
+    `The customer’s wallet can’t receive ${unit(p)} right now.`,
+  );
   // The provider must still exist to receive the deposit.
   await network.loadAccount(p.provider);
   return sign(t, address);

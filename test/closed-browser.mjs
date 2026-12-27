@@ -1,22 +1,23 @@
-// The business closes its wallet, so the automatic refund cannot run. The page
-// must lead the customer to their money. Needs Chrome and a checkout server.
+// What the customer sees when a wallet is closed or stops accepting USDC.
+// Needs Chrome and a checkout server. BASE can point at another copy.
 import { Operation } from "@stellar/stellar-sdk";
 import playwright from "playwright-core";
 import { send } from "../demo/net.mjs";
-import { people, sell } from "./live.mjs";
+import { usdc, xlm } from "../recovery/ledger.mjs";
+import { dollars, people, sell } from "./live.mjs";
 
 const base = process.env.BASE || "http://127.0.0.1:4175/";
-const [provider, customer, heir] = await people(3),
-  pass = await sell("closed wallet", provider, customer, 2, 100);
-await send("business closes its wallet", provider, [
-  Operation.accountMerge({ destination: heir.publicKey() }),
-]);
+const noUsdc = Operation.changeTrust({ asset: usdc, limit: "0" });
 const browser = await playwright.chromium.launch({
   channel: "chrome",
   headless: true,
 });
-try {
-  const p = await browser.newPage({ viewport: { width: 390, height: 850 } });
+// Opens the pass as its customer, in a context of its own.
+async function open({ provider, customer, hash }) {
+  const context = await browser.newContext({
+      viewport: { width: 390, height: 850 },
+    }),
+    p = await context.newPage();
   p.setDefaultTimeout(240000);
   await p.goto(base);
   await p.evaluate(
@@ -25,23 +26,72 @@ try {
       provider: provider.secret(),
       customer: customer.secret(),
       role: "customer",
-      offer: pass.hash,
+      offer: hash,
     }),
   );
-  await p.goto(base + "?closed#" + pass.hash);
-  await p
-    .getByRole("heading", { name: "3 XLM still belongs to the customer" })
-    .waitFor();
+  await p.goto(base + "?closed#" + hash);
+  return {
+    p,
+    title: (name) => p.getByRole("heading", { level: 1, name }).waitFor(),
+    click: (name) => p.getByRole("button", { name, exact: true }).click(),
+  };
+}
+// The refund needs nothing from the business, so nothing changes.
+async function closedBusiness() {
+  const [provider, customer, heir] = await people(3),
+    pass = await sell("closed business", provider, customer, 2, 100);
+  await send("business closes its wallet", provider, [
+    noUsdc,
+    Operation.accountMerge({ destination: heir.publicKey() }),
+  ]);
+  const { p, title } = await open(pass);
+  await title("You got 3 USDC back");
+  await p.getByText("Business", { exact: true }).first().click();
+  await p.getByText("Your deposit is waiting").waitFor();
+  return pass.hash;
+}
+async function removedUsdc() {
+  const [provider, customer] = await people(2),
+    pass = await sell("removed USDC", provider, customer, 2, 100);
+  await send("customer removes USDC", customer, [
+    Operation.payment({
+      destination: provider.publicKey(),
+      asset: usdc,
+      amount: xlm(await dollars(customer)),
+    }),
+    noUsdc,
+  ]);
+  const { title, click } = await open(pass);
+  await title("3 USDC still belongs to the customer");
+  await click("Accept USDC again");
+  await title("You got 3 USDC back");
+  return pass.hash;
+}
+// Format 5 paid both people at once, so a closed wallet stopped the refund.
+async function olderFormat() {
+  const [provider, customer, heir] = await people(3),
+    pass = await sell("format 5", provider, customer, 2, 100, 5);
+  await send("business closes its wallet", provider, [
+    Operation.accountMerge({ destination: heir.publicKey() }),
+  ]);
+  const { p, title, click } = await open(pass);
+  await title("3 XLM still belongs to the customer");
   await p.getByText("You can take it back yourself from").waitFor();
   await p.getByRole("link", { name: "Get my money back" }).click();
-  await p.getByRole("button", { name: "Choose all 2" }).click();
-  await p.getByRole("button", { name: "Take it back", exact: true }).click();
+  await click("Choose all 2");
+  await click("Take it back");
   await p
     .getByRole("dialog")
     .getByRole("button", { name: "Take it back" })
     .click();
   await p.getByText("You got 2.99998 XLM back").waitFor();
-  console.log("PASSED", pass.hash);
+  return pass.hash;
+}
+try {
+  console.log(
+    "PASSED",
+    await Promise.all([closedBusiness(), removedUsdc(), olderFormat()]),
+  );
 } finally {
   await browser.close();
 }

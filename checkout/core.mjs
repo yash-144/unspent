@@ -8,7 +8,7 @@ import {
   Operation,
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
-import { network, pages } from "../recovery/ledger.mjs";
+import { network, pages, room } from "../recovery/ledger.mjs";
 
 // The position of each name is recorded in offers. Only add to the end.
 export const services = [
@@ -103,6 +103,16 @@ export async function exists(address) {
     throw e;
   }
 }
+// Whether a payment of this size to this wallet would succeed.
+export async function receives(address, asset, amount) {
+  try {
+    const account = await network.loadAccount(address);
+    return asset.isNative() || room(account, asset) >= amount;
+  } catch (e) {
+    if (e.response?.status === 404) return false;
+    throw e;
+  }
+}
 export async function clock() {
   const {
     records: [r],
@@ -169,4 +179,7 @@ export async function openBalances(p) {
 // A customer claiming alone, in any combination of balances.
 export const isRecovery = (p, t) =>
   t.source === p.customer &&
-  t.operations.every((o) => o.type === "claimClaimableBalance" && !o.source);
+  t.operations.every(
+    (o) =>
+      ["claimClaimableBalance", "changeTrust"].includes(o.type) && !o.source,
+  );

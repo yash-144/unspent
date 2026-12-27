@@ -31,6 +31,9 @@ import {
   prepare,
   submit,
   short,
+  sums,
+  money,
+  lessFee,
   validateSigned,
   reconcile,
 } from "./ledger.mjs";
@@ -86,7 +89,10 @@ function App() {
   }
   async function sign() {
     const intent = await prepare(address, selected);
-    if (intent.gross !== review.gross || intent.cap !== review.cap)
+    if (
+      money(intent.gross) !== money(review.gross) ||
+      intent.cap !== review.cap
+    )
       throw Error("The amount changed. Check it again.");
     let xdr;
     if (demo) {
@@ -240,7 +246,7 @@ function App() {
           {receipt && (
             <Alert
               color="teal"
-              title={"You got " + short(receipt.net) + " XLM back"}
+              title={"You got " + money(receipt.net) + " back"}
             >
               The network fee was {short(receipt.fee)} XLM ·{" "}
               <Anchor
@@ -307,7 +313,7 @@ function App() {
                   <Paper key={r.id} p="lg" withBorder>
                     <Group justify="space-between">
                       <Checkbox
-                        label={r.amount + " XLM"}
+                        label={money(sums([r]))}
                         checked={checked}
                         disabled={
                           !!busy ||
@@ -410,17 +416,17 @@ function App() {
             </Text>
             {selected.map((r) => (
               <Text key={r.id} size="xs" className="wrap">
-                {r.amount} XLM · {r.id}
+                {money(sums([r]))} · {r.id}
               </Text>
             ))}
             <Divider />
             <Text>
-              Total: {short(review.gross)} XLM
+              Total: {money(review.gross)}
               <br />
               Network fee, at most: {short(review.cap)} XLM
             </Text>
             <Text fw={700}>
-              You get at least {short(review.gross - review.cap)} XLM
+              You get at least {money(lessFee(review.gross, review.cap))}
             </Text>
             <Button
               size="md"

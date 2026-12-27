@@ -4,8 +4,8 @@
 //
 //   npm run keeper
 import { pathToFileURL } from "node:url";
-import { due, exists, read } from "./protocol.mjs";
-import { sendDue } from "./refund.mjs";
+import { exists } from "./protocol.mjs";
+import { settleAll } from "./refund.mjs";
 import { offers } from "./registry.mjs";
 
 export async function sweep(log = console.log) {
@@ -15,11 +15,10 @@ export async function sweep(log = console.log) {
     // A pass is closed once its joint account is gone.
     if (!(await exists(joint))) continue;
     try {
-      const p = await read(hash);
-      if (!due(p)) continue;
-      const settled = await sendDue(p);
+      const settled = await settleAll(hash);
+      if (!settled.length) continue;
       sent.push(hash);
-      log("settled", hash, "with", settled);
+      log("settled", hash, "with", ...settled);
     } catch (e) {
       // One broken pass must not hold up the others.
       log("skipped", hash, e.message);

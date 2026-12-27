@@ -1,8 +1,9 @@
 // Read-only verification of the recorded runs on Stellar Testnet.
 import assert from "node:assert/strict";
-import { network } from "../recovery/ledger.mjs";
+import { network, usdc } from "../recovery/ledger.mjs";
 import { mergeReserve, reclaimTicket } from "./legacy.mjs";
 import {
+  depositReturn,
   digest,
   parse,
   purchase,
@@ -107,6 +108,31 @@ await verifyAutomatic(
   "Automatic refund, two Varial wallets",
   "ebe4a8f8f65f7b8f2fffe17217046bc3ffdd7c32238dff438f32390f3e75bfee",
 );
+// Format 6, in USDC. The business deleted its account before the end date, so
+// this refund could not have depended on it.
+console.log("\nRefund in USDC after the business closed its wallet");
+const closed =
+  "dd649687e669cd1efcd80cfec8ef6e8e20e194537192504c60cec3355d982e38";
+const gone = await read(closed);
+await receipt(closed, gone.provider, gone.joint);
+await receipt(gone.funding, gone.customer);
+const removal = await receipt(
+  "c54dfd3c69518512a621f3950d0a4a6c4e60ea428d360b2495ecbab214c34938",
+  gone.provider,
+);
+assert.equal(removal.t.source, gone.provider);
+assert.equal(removal.t.operations.at(-1).type, "accountMerge");
+const [first] = gone.rows;
+assert.ok(gone.rows.every((r) => r.hash === first.hash));
+assert.equal(first.hash, digest(settlement(gone, 0)));
+const refunded = await receipt(first.hash);
+assert.ok(removal.time < refunded.time && refunded.time >= gone.cutoff);
+const paid = refunded.t.operations.at(-2);
+assert.equal(paid.destination, gone.customer);
+assert.ok(paid.asset.equals(usdc));
+assert.equal(gone.merged, digest(depositReturn(gone)));
+assert.ok((await receipt(gone.merged)).time > refunded.time);
+
 console.log("\nAgreed ending, two Varial wallets");
 const agreed =
   "7e615ed893d2e01db146a07c21d1a45f328a8c4283b742b083ca9394a082fe28";
@@ -138,5 +164,5 @@ assert.equal(
 assert.ok(ticket.time >= expired.closes);
 await verifyClosure(expired);
 console.log(
-  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 32 receipts match.",
+  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 37 receipts match.",
 );

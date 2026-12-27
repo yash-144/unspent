@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { Keypair } from "@stellar/stellar-sdk";
 import { fund as friendbot } from "../demo/net.mjs";
-import { network, spendable } from "../recovery/ledger.mjs";
+import { holds, network, spendable, usdc } from "../recovery/ledger.mjs";
+import { swapFor } from "../checkout/usdc.mjs";
 import { openRegistry } from "../checkout/registry.mjs";
 import {
   approveRequest,
@@ -14,6 +15,7 @@ import {
   parse,
   purchase,
   read,
+  unit,
 } from "../checkout/protocol.mjs";
 
 export const month = 30 * 86400;
@@ -26,6 +28,13 @@ export async function people(n) {
   const keys = Array.from({ length: n }, () => Keypair.random());
   await Promise.all(keys.map(friendbot));
   return keys;
+}
+export const dollars = async (k) => holds(await load(k), usdc);
+// Swaps test XLM for Circle's test USDC, exactly as the page does.
+export async function fundUsdc(k, amount = 1000000000n) {
+  const t = await swapFor(k.publicKey(), amount);
+  t.sign(k);
+  assert.ok((await network.submitTransaction(t)).successful);
 }
 export async function until(ready) {
   for (;;) {
@@ -53,12 +62,20 @@ export async function rejected(label, t, code, ...signers) {
   });
   console.log("rejected", label, code);
 }
-export async function propose(name, provider, customer, visits, duration) {
+export async function propose(
+  name,
+  provider,
+  customer,
+  visits,
+  duration,
+  version,
+) {
   await openRegistry();
   const { now, ledger } = await clock(),
     joint = Keypair.random();
   const t = offer(
     {
+      ...(version && { version }),
       provider: provider.publicKey(),
       customer: customer.publicKey(),
       joint: joint.publicKey(),
@@ -67,7 +84,7 @@ export async function propose(name, provider, customer, visits, duration) {
       price: 15000000n,
       cutoff: now + duration,
       closes: closing(now, duration),
-      // Offers allow 12 ledgers. Fewer keeps these checks short.
+      // Offers allow more ledgers. Fewer keeps these checks short.
       maxLedger: ledger + 5,
     },
     next(await load(provider)),
@@ -77,6 +94,7 @@ export async function propose(name, provider, customer, visits, duration) {
 }
 export async function sell(...args) {
   const pass = await propose(...args);
+  if (unit(pass.p) === "USDC") await fundUsdc(pass.customer);
   await submit(pass.name + " purchase", purchase(pass.p), pass.customer);
   return { ...pass, p: await read(pass.hash) };
 }

@@ -105,8 +105,9 @@ export function Story() {
         <li>
           <h3>1. Lock the full price</h3>
           <p>
-            Your money is split into one part for each visit. The business can
-            see it, but can’t take it without you.
+            Prices are in USDC, a digital dollar. Your money is split into one
+            part for each visit. The business can see it, but can’t take it
+            without you.
           </p>
         </li>
         <li>
@@ -147,7 +148,8 @@ export function Story() {
           <p>
             Anyone can, and nobody has to sign. Opening the pass after the end
             date is enough. The business has a reason to do it, because its
-            deposit comes back in the same step.
+            deposit can only come back after your refund is sent. If the
+            business closes its wallet, your refund still works.
           </p>
         </section>
         <section>
@@ -272,19 +274,19 @@ export function Start({
               label="Visits"
               min={1}
               max={limits.visits}
-              allowDecimal={false}
+              clampBehavior="none"
               value={visits}
               onChange={setVisits}
               error={badVisits && `1 to ${limits.visits}`}
             />
             <TextInput
               label="Price per visit"
-              rightSection="XLM"
-              rightSectionWidth={54}
+              rightSection="USDC"
+              rightSectionWidth={62}
               inputMode="decimal"
               value={amount}
               onChange={(e) => setAmount(e.target.value.trim())}
-              error={badPrice && "0.10 to 9999.99 XLM"}
+              error={badPrice && "0.10 to 9999.99 USDC"}
             />
           </Group>
           <Select
@@ -309,7 +311,7 @@ export function Start({
               }
               min={1}
               max={limits.days}
-              allowDecimal={false}
+              clampBehavior="none"
               value={days}
               onChange={setDays}
               error={badDays && `1 to ${limits.days} days`}
@@ -318,7 +320,7 @@ export function Start({
           {ready && (
             <Facts
               rows={[
-                ["Customer locks", short(total({ price, visits })) + " XLM"],
+                ["Customer locks", short(total({ price, visits })) + " USDC"],
                 ["Customer must pay within", span(closing(0, duration))],
                 ...(until === "days"
                   ? [["End date", day(Date.now() + duration * 1000)]]
@@ -348,7 +350,7 @@ export function Start({
               {offers.map((o) => (
                 <Anchor key={o.hash} href={"#" + o.hash}>
                   {o.visits
-                    ? `${services[o.service]} · ${o.visits} × ${short(o.price)} XLM · ${day(o.opens)}`
+                    ? `${services[o.service]} · ${o.visits} × ${short(o.price)} ${o.unit ?? "XLM"} · ${day(o.opens)}`
                     : "Offer " + o.hash.slice(0, 8)}
                 </Anchor>
               ))}
@@ -361,15 +363,16 @@ export function Start({
                 <Facts
                   rows={[
                     ["Deposit you get back", deposit + " XLM"],
-                    ["Fee today, at most", "0.0008 XLM"],
+                    ["Held while your wallet accepts USDC", "0.5 XLM"],
+                    ["Fee today, at most", "0.0009 XLM"],
                     ["Later fees, from your deposit", "under 0.02 XLM"],
                   ]}
                 />
                 <Text size="sm">
                   You get the deposit back by itself after the last visit or the
                   end date. If nobody buys, you get it back when the offer
-                  closes. If money is left at the end, your deposit comes back
-                  in the same step as your customer’s refund.
+                  closes. If money is left at the end, your customer’s refund is
+                  sent first, then your deposit.
                 </Text>
               </Accordion.Panel>
             </Accordion.Item>

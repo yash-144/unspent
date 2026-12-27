@@ -89,7 +89,7 @@ const rings = Array.from({ length: 72 }, (_, i) => {
 // Each punch is { label, mark } where mark is "paid", "back" or undefined.
 // Up to three visits show their state in words. Longer passes use a compact
 // grid, with the same words available to screen readers.
-export function Pass({ service, punches, price = "2" }) {
+export function Pass({ service, punches, price = "2", unit = "USDC" }) {
   const [name, Icon] = examples[service],
     dense = punches.length > 3;
   return (
@@ -118,7 +118,7 @@ export function Pass({ service, punches, price = "2" }) {
           <Title order={2}>{name}</Title>
           <Text fw={500}>
             {punches.length} {punches.length === 1 ? "visit" : "visits"} at{" "}
-            {price} XLM each
+            {price} {unit} each
           </Text>
         </div>
         <ol className={dense ? "punches dense" : "punches"}>
