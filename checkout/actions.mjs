@@ -33,6 +33,7 @@ import {
   patience,
   purchase,
   read,
+  reclaim,
   receives,
   refundable,
   total,
@@ -87,7 +88,7 @@ export async function createOffer({
   const cost =
     stroops(deposit + "00000") +
     1n +
-    9000n +
+    10000n +
     (accepts(account, usdc) ? 0n : reserve);
   check(
     reserve === 5000000n,
@@ -128,7 +129,11 @@ async function open(hash) {
 export async function buy(hash, address, quotedReserve) {
   const p = await open(hash);
   check(
-    !p.merged && !p.rows && p.customer === address && p.now < p.closes,
+    !p.merged &&
+      !p.rows &&
+      !p.failed &&
+      p.customer === address &&
+      p.now < p.closes,
     "This offer was already bought, or it’s too late to buy it.",
   );
   check(
@@ -203,6 +208,15 @@ export async function agreeEnding(hash, xdr, address) {
   // The provider must still exist to receive the deposit.
   await network.loadAccount(p.provider);
   return sign(t, address);
+}
+// The automatic return was wasted, so the business signs for its own deposit.
+export async function reclaimDeposit(hash, address) {
+  const p = await open(hash);
+  check(
+    p.reclaimable && p.provider === address,
+    "There’s no deposit to take back right now. Refresh and check again.",
+  );
+  return sign(reclaim(p), address);
 }
 // Before format 5 an unsold offer also held 1 XLM for a one-use ticket.
 export async function returnTicket(hash, address) {

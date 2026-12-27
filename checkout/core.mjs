@@ -57,6 +57,7 @@ export function build({
   minLedger = 0,
   maxLedger = 0,
   minSequence,
+  extraSigner,
 }) {
   const b = new TransactionBuilder(
     new Account(source, String(BigInt(sequence) - 1n)),
@@ -68,6 +69,7 @@ export function build({
   );
   if (minLedger || maxLedger) b.setLedgerbounds(minLedger, maxLedger);
   if (minSequence) b.setMinAccountSequence(String(minSequence));
+  if (extraSigner) b.setExtraSigners([extraSigner]);
   if (memo) b.addMemo(Memo.text(memo));
   for (const op of ops) b.addOperation(op);
   return b.build();

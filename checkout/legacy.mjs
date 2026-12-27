@@ -181,7 +181,7 @@ export function verifyJoint(p, a) {
       ["low_threshold", "med_threshold", "high_threshold"].every(
         (k) => a.thresholds[k] === 2,
       ),
-    "Joint account authority changed.",
+    "This pass was changed outside Unspent, so we can’t show it safely.",
   );
 }
 export function fund(p, seq) {

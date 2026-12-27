@@ -28,6 +28,7 @@ import {
   parse,
   purchase,
   read,
+  reclaim,
   refundable,
   release,
   settlement,
@@ -39,6 +40,7 @@ import {
   checkIn,
   dollars,
   free,
+  fundUsdc,
   load,
   month,
   people,
@@ -183,7 +185,8 @@ async function closedProvider() {
       startingBalance: "5",
     }),
   ]);
-  assert.equal((await settleAll(pass.hash)).length, 1);
+  // Another run of the keeper may have sent it first.
+  await settleAll(pass.hash);
   assert.ok((await read(pass.hash)).merged);
   return pass.hash;
 }
@@ -211,7 +214,7 @@ async function wontReceive() {
     await openLine(customer.publicKey()),
     customer,
   );
-  assert.equal((await settleAll(pass.hash)).length, 2);
+  await settleAll(pass.hash);
   assert.ok((await read(pass.hash)).automatic);
   assert.equal(await dollars(customer), 2n * p.price);
   return pass.hash;
@@ -239,10 +242,110 @@ async function alone() {
   await recover(intent, intent.unsigned.toXDR());
   assert.equal(await dollars(customer), 2n * pass.p.price);
   assert.deepEqual(await states(pass), ["Recovered", "Recovered"]);
-  assert.equal((await settleAll(pass.hash)).length, 2);
+  await settleAll(pass.hash);
   const done = await read(pass.hash);
   assert.ok(done.merged && !done.automatic);
   assert.deepEqual(await states(pass), ["Recovered", "Recovered"]);
+  return pass.hash;
+}
+const leave = (heir) => [
+  usdcLine("0"),
+  Operation.accountMerge({ destination: heir.publicKey() }),
+];
+const comeBack = (provider, heir) =>
+  pay("provider account restored", heir, [
+    Operation.createAccount({
+      destination: provider.publicKey(),
+      startingBalance: "5",
+    }),
+  ]);
+// Only the business can use its own way out, and it needs nobody else.
+async function takeBack(pass) {
+  const p = await read(pass.hash);
+  assert.ok(p.reclaimable && !due(p) && !stranded(p));
+  await rejected("stranger reclaims the deposit", reclaim(p), "tx_bad_auth");
+  await submit("business reclaims its deposit", reclaim(p), pass.provider);
+  assert.ok((await read(pass.hash)).merged);
+}
+// The business is gone when a stranger sends the deposit return, so it fails.
+async function wastedReturn() {
+  const [provider, customer, heir] = await people(3),
+    pass = await sell("wasted return", provider, customer, 2, 100);
+  await pay("provider closes their account", provider, leave(heir));
+  await until(
+    ({ now, ledger }) => now > pass.p.cutoff && ledger > pass.p.maxLedger,
+  );
+  await rejected("reclaim before the refund", reclaim(pass.p), "tx_bad_seq");
+  await settleAll(pass.hash);
+  await rejected("wasted return", depositReturn(pass.p), "op_no_account");
+  await comeBack(provider, heir);
+  await takeBack(pass);
+  assert.deepEqual(await states(pass), ["Refunded", "Refunded"]);
+  return pass.hash;
+}
+// The same trick on an offer nobody bought.
+async function wastedRelease() {
+  const [provider, customer, heir] = await people(3),
+    pass = await propose("wasted release", provider, customer, 2, 120);
+  await pay("provider closes their account", provider, leave(heir));
+  await until(
+    ({ now, ledger }) => now > pass.p.closes && ledger > pass.p.maxLedger,
+  );
+  await rejected("wasted release", release(pass.p), "op_no_account");
+  await comeBack(provider, heir);
+  await until(({ now }) => now > pass.p.cutoff);
+  await settleAll(pass.hash);
+  await takeBack(pass);
+  return pass.hash;
+}
+// A customer without USDC sends the purchase anyway. It fails on the ledger.
+async function failedPurchase() {
+  const [provider, customer] = await people(2),
+    pass = await propose("failed purchase", provider, customer, 2, 100);
+  await rejected("unpaid purchase", purchase(pass.p), "op_no_trust", customer);
+  const p = await read(pass.hash);
+  assert.ok(p.failed && !p.rows && !p.lost);
+  await until(({ now, ledger }) => now > p.closes && ledger > pass.p.maxLedger);
+  await settleAll(pass.hash);
+  assert.ok((await read(pass.hash)).merged);
+  return pass.hash;
+}
+// Format 6 was refused in the ledger its offer was built around. Buy just
+// before, during and after it.
+async function everyLedger() {
+  const [provider, ...customers] = await people(5),
+    passes = [];
+  for (const c of customers) {
+    const pass = await propose("ledger", provider, c, 1, 240, undefined, 14);
+    await fundUsdc(c, 100000000n);
+    passes.push(pass);
+  }
+  await Promise.all(
+    passes.map(async (pass, i) => {
+      const wanted = pass.p.maxLedger - 2 + i;
+      await until(({ ledger }) => ledger >= wanted);
+      await submit(
+        `bought after ledger M${i - 2 < 0 ? i - 2 : "+" + (i - 2)}`,
+        purchase(pass.p),
+        pass.customer,
+      );
+      assert.deepEqual(await states(pass), ["Reserved"]);
+    }),
+  );
+  return passes.map((p) => p.hash);
+}
+// Format 6 passes keep their own rules to the end.
+async function format6() {
+  const [provider, customer] = await people(2),
+    pass = await sell("format 6", provider, customer, 3, 100, 6);
+  await checkIn(pass);
+  await until(
+    ({ now, ledger }) => now > pass.p.cutoff && ledger > pass.p.maxLedger,
+  );
+  await settleAll(pass.hash);
+  const done = await read(pass.hash);
+  assert.ok(done.automatic && done.merged === digest(depositReturn(done)));
+  assert.deepEqual(await states(pass), ["Paid", "Refunded", "Refunded"]);
   return pass.hash;
 }
 // Twenty visits, nineteen refunded in one transaction.
@@ -358,7 +461,12 @@ const runs = {
   wontReceive,
   alone,
   largest,
+  wastedReturn,
+  wastedRelease,
+  failedPurchase,
+  everyLedger,
   format5,
+  format6,
 };
 const chosen = process.argv.slice(2);
 const entries = Object.entries(runs).filter(

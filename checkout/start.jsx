@@ -148,11 +148,11 @@ export function Story() {
         <section>
           <h3>Who sends the refund?</h3>
           <p>
-            Nobody has to sign it, so anyone can send it. Our script looks for
-            refunds that are due day and night, and opening the pass after the
-            end date sends it too. The business has a reason to do it, because
-            its deposit can only come back after your refund is sent. If the
-            business closes its wallet, your refund still works.
+            Nobody has to sign it, so anyone can send it. Opening the pass after
+            the end date is enough, and our script sends any that are waiting.
+            The business has a reason to do it, because its deposit can only
+            come back after your refund is sent. If the business closes its
+            wallet, your refund still works.
           </p>
         </section>
         <section>
@@ -367,7 +367,7 @@ export function Start({
                   rows={[
                     ["Deposit you get back", deposit + " XLM"],
                     ["Held while your wallet accepts USDC", "0.5 XLM"],
-                    ["Fee today, at most", "0.0009 XLM"],
+                    ["Fee today, at most", "0.001 XLM"],
                     ["Later fees, from your deposit", "under 0.02 XLM"],
                   ]}
                 />

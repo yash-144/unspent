@@ -77,12 +77,19 @@ function headline(p, role) {
     ];
   const back = worth(p, "Reserved", "Refunded", "Recovered");
   if (!p.rows) {
+    if (p.failed && !p.merged)
+      return [
+        "The payment didn’t go through",
+        "Stellar refused it, so no money was locked. This offer can’t be used again. The business can make a new one.",
+      ];
     if (p.now >= p.closes)
       return [
         "Nobody bought this offer",
         p.merged
           ? "The business got its deposit back, minus a small network fee."
-          : "It’s too late to buy it. The business gets its deposit back by itself.",
+          : p.reclaimable
+            ? "It’s too late to buy it. The business can take its deposit back here."
+            : "It’s too late to buy it. The business gets its deposit back by itself.",
       ];
     if (role === "provider" && !older(p))
       return [
@@ -232,7 +239,7 @@ function NextStep(props) {
     return <Agree {...props} t={incoming} />;
   if (
     (p.merged && !unused(p).length) ||
-    (!p.rows && p.now >= p.closes) ||
+    (!p.rows && (p.failed || p.now >= p.closes)) ||
     used(p) === p.visits
   )
     return (
@@ -660,8 +667,27 @@ function Deposit({ p, role, act, blocked }) {
   if (p.away)
     return (
       <Alert color="orange" title="Your deposit is waiting">
-        This wallet was closed. Add test XLM to open it again, and your deposit
-        comes back by itself.
+        This wallet was closed. Add test XLM to open it again, then come back
+        here for your deposit.
+      </Alert>
+    );
+  if (p.reclaimable)
+    return (
+      <>
+        <Text>
+          Your deposit couldn’t come back by itself. You can take it back now,
+          and nobody else has to agree.
+        </Text>
+        <Button size="lg" color={ink} disabled={blocked} onClick={act.reclaim}>
+          Take back my deposit
+        </Button>
+      </>
+    );
+  if (!p.rows && p.lost)
+    return (
+      <Alert color="orange" title="Your deposit didn’t come back">
+        This offer was made with an older version, where a failed payment kept
+        the deposit locked. New offers don’t have this problem.
       </Alert>
     );
   if (stranded(p))
@@ -675,9 +701,11 @@ function Deposit({ p, role, act, blocked }) {
     <Text size="sm" className="quiet">
       {older(p)
         ? `Your ${depositOf(p)} XLM deposit comes back by itself after the end date.`
-        : used(p) === p.visits || !p.rows
-          ? `Your ${depositOf(p)} XLM deposit comes back by itself in about a minute.`
-          : `Your ${depositOf(p)} XLM deposit comes back by itself after the end date, once your customer’s refund is sent.`}
+        : !p.rows && p.now < p.closes
+          ? `Your ${depositOf(p)} XLM deposit comes back by itself after ${time(p.closes)}.`
+          : used(p) === p.visits || !p.rows
+            ? `Your ${depositOf(p)} XLM deposit comes back by itself in about a minute.`
+            : `Your ${depositOf(p)} XLM deposit comes back by itself after the end date, once your customer’s refund is sent.`}
     </Text>
   );
 }

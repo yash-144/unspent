@@ -1,7 +1,7 @@
 // Sends refunds that are due, for passes nobody has open. It holds no keys,
 // no database and no money. Offers are found through the public registry, and
 // each refund was authorized when its offer was made. Anyone can run it, and
-// GitHub runs it on a schedule (.github/workflows/refunds.yml).
+// .github/workflows/refunds.yml sets a schedule for it on GitHub.
 //
 //   npm run keeper
 import { pathToFileURL } from "node:url";

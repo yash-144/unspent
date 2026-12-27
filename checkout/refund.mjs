@@ -3,9 +3,9 @@ import { network } from "../recovery/ledger.mjs";
 import {
   check,
   digest,
+  doomed,
   due,
   exists,
-  futile,
   older,
   read,
 } from "./protocol.mjs";
@@ -24,10 +24,10 @@ export async function sendDue(p) {
     const result = await network.submitTransaction(t);
     check(result.successful && result.hash === h);
   } catch (e) {
-    // The customer claims this money alone. Trying the refund once more only
-    // clears the way for the business's deposit.
+    // The customer claims this money alone, or never paid any. Trying the
+    // refund only clears the way for the business's deposit.
     const code = e.response?.data?.extras?.result_codes?.transaction;
-    if (!(code === "tx_failed" && p.rows && futile(p))) throw e;
+    if (!(code === "tx_failed" && doomed(p))) throw e;
   }
   return h;
 }

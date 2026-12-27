@@ -41,10 +41,22 @@ const walletSlot = "unspent-wallet";
 // Enough for most packages someone would try, in stroops.
 const demoUsdc = 5000000000n;
 
+const refusals = {
+  tx_bad_seq:
+    "Something else happened on this pass first. Refresh and try again.",
+  tx_too_late:
+    "It’s too late for this step. Refresh to see where the pass is now.",
+  tx_too_early: "It’s too early for this step. Wait a moment, then refresh.",
+  tx_insufficient_balance:
+    "This wallet doesn’t have enough XLM. Add some test XLM and try again.",
+};
 function explain(e) {
   const code = e.response?.data?.extras?.result_codes?.transaction;
   if (code)
-    return `Stellar said no (${code}). The payment didn’t go through. Refresh and try again.`;
+    return (
+      refusals[code] ??
+      `Stellar refused this step, so no money moved. Refresh and try again. (${code})`
+    );
   if (offline(e)) return offline(e);
   if (e.response?.status === 404)
     return "We can’t find this offer or wallet on Stellar. Check that you copied the full link. Old offers are also removed when the test network is cleared.";
@@ -135,7 +147,13 @@ function App() {
   }
   const step = (label, build) => () =>
     work(label, async () => {
-      await send(await build());
+      try {
+        await send(await build());
+      } catch (e) {
+        // A refused step can still change what is possible next.
+        await refresh().catch(() => {});
+        throw e;
+      }
       await refresh();
     });
   const create = (terms) =>
@@ -169,6 +187,9 @@ function App() {
       steps.approveVisit(hash, raw, address),
     ),
     settle: settleNow,
+    reclaim: step("Returning your deposit", () =>
+      steps.reclaimDeposit(hash, address),
+    ),
     ticket: step("Releasing your 1 XLM", () =>
       steps.returnTicket(hash, address),
     ),

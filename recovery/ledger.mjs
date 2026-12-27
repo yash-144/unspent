@@ -19,6 +19,8 @@ const units = { native: "XLM", [usdc.toString()]: "USDC" };
 // Explains a request that never got an answer, or was turned away because this
 // connection made too many. Returns undefined for any other error.
 export function offline(e) {
+  if ([502, 503, 504].includes(e?.response?.status))
+    return "Stellar took too long to answer. Wait a minute, then refresh to see if it went through.";
   if (e?.response?.status === 429)
     return "Stellar’s test server is busy. Wait a minute, then try again.";
   if (

@@ -224,13 +224,13 @@ test("the joint account must carry exactly the expected authority", () => {
     ],
     thresholds: { low_threshold: 2, med_threshold: 2, high_threshold: 2 },
   });
-  assert.equal(
+  assert.deepEqual(
     verifyJoint(p, account(purchase(p), release(p), settlement(p, 0))),
-    0,
+    [],
   );
-  assert.equal(verifyJoint(p, account(settlement(p, 1)), 1), 0);
+  assert.deepEqual(verifyJoint(p, account(settlement(p, 1)), 1), []);
   // The settlement ran and failed. The two people still hold the account.
-  assert.equal(verifyJoint(p, account(), 1), 1);
+  assert.deepEqual(verifyJoint(p, account(), 1), ["settlement"]);
   assert.throws(() => verifyJoint(p, account(settlement(p, 0)), 1));
   assert.throws(() =>
     verifyJoint(p, account(settlement(p, 1), settlement(p, 0)), 1),
@@ -294,7 +294,7 @@ test("terms survive the public memo and only one spelling is accepted", () => {
     `U5/1/${cutoff}/21/40.50`,
     `U5/1/${cutoff}`,
     `U6/1/${cutoff}/4/40.50`,
-    `U7/1/${cutoff}/4/40.50`,
+    `U8/1/${cutoff}/4/40.50`,
   ])
     assert.throws(() => terms(rewrite(memo)), undefined, memo);
   const padded = TransactionBuilder.cloneFrom(make())

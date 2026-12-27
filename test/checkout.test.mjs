@@ -12,6 +12,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { usdc } from "../recovery/ledger.mjs";
 import { stroops } from "../demo/terms.mjs";
+import { recorded } from "./recorded.mjs";
 import { pack, unpack } from "../checkout/link.mjs";
 import {
   approveEnding,
@@ -23,6 +24,7 @@ import {
   deposit,
   depositReturn,
   digest,
+  doomed,
   due,
   ending,
   fallback,
@@ -32,6 +34,7 @@ import {
   parse,
   proposer,
   purchase,
+  reclaim,
   refundable,
   registry,
   release,
@@ -40,6 +43,7 @@ import {
   stranded,
   terms,
   total,
+  usedUp,
   verifyJoint,
   visit,
 } from "../checkout/protocol.mjs";
@@ -49,7 +53,7 @@ const customer = Keypair.random(),
   joint = Keypair.random(),
   cutoff = 1800000000,
   maxLedger = 6457350,
-  first = (BigInt(maxLedger) << 32n) + 1n;
+  first = (BigInt(maxLedger) << 32n) + 2n;
 const make = (change = {}) =>
   offer(
     {
@@ -96,8 +100,9 @@ test("the offer authorizes the refund and lets the business receive USDC", () =>
     [digest(purchase(p)), 2],
     [digest(release(p)), 2],
     [digest(settlement(p, 0)), 2],
+    [digest(reclaim(p)), 2],
   ]);
-  assert.ok(t.memo.value.toString().startsWith("U6/"));
+  assert.ok(t.memo.value.toString().startsWith("U7/"));
   const [listed, line] = t.operations.slice(-2);
   assert.equal(listed.destination, registry);
   assert.ok(line.line.equals(usdc));
@@ -113,7 +118,8 @@ test("the customer locks USDC, and buying authorizes the deposit's way back", ()
     made.reduce((n, o) => n + stroops(o.amount), 0n),
     total(p),
   );
-  assert.equal(t.sequence, release(p).sequence);
+  // A purchase that fails uses its number, and must leave the release usable.
+  assert.equal(BigInt(release(p).sequence), BigInt(t.sequence) + 1n);
   assert.deepEqual(authorized(t), [
     [digest(release(p)), 0],
     [digest(depositReturn(p)), 2],
@@ -154,6 +160,14 @@ test("the deposit can only leave after the refund was sent", () => {
     t.operations.map((o) => [o.type, o.destination]),
     [["accountMerge", p.provider]],
   );
+  // The business's own way out waits for the refund too, and needs its key.
+  const own = reclaim(p);
+  assert.equal(
+    BigInt(own.minAccountSequence),
+    BigInt(settlement(p, 0).sequence),
+  );
+  assert.equal(own.extraSigners.length, 1);
+  assert.equal(own.operations[0].destination, p.provider);
   // With no minimum, Stellar accepts only the very next sequence number.
   assert.equal(t.minAccountSequence, undefined);
   for (let used = 0; used <= p.visits; used++)
@@ -209,6 +223,43 @@ test("what is due never depends on the business until the refund is out", () => 
   is(pass(4, { away: true }), null);
   is(pass(4, { ledger: maxLedger }), null);
 });
+test("a failed purchase or a wasted release never traps the deposit", () => {
+  const is = (q, t) => assert.equal(due(q) && digest(due(q)), t && digest(t)),
+    open = (now, gone) => ({
+      ...pass(0, { now }),
+      rows: undefined,
+      ...usedUp(p, gone, false),
+    });
+  assert.ok(open(p.closes, ["purchase"]).failed);
+  is(open(p.closes - 1, ["purchase"]), null);
+  is(open(p.closes, ["purchase"]), release(p));
+  // The settlement refunds nothing here. It fails, and that lets the business
+  // reclaim the deposit.
+  is(open(p.closes, ["release"]), null);
+  is(open(cutoff, ["release"]), settlement(p, 0));
+  assert.ok(doomed(open(cutoff, ["release"])));
+  assert.equal(doomed(open(p.closes, ["purchase"])), false);
+  const wasted = open(cutoff, ["release", "settlement"]);
+  is(wasted, null);
+  assert.ok(wasted.reclaimable && !wasted.lost);
+  const bought = {
+    ...pass(1, { now: cutoff }),
+    ...usedUp(p, ["settlement", "depositReturn"], true),
+  };
+  is(bought, null);
+  assert.ok(bought.reclaimable && !stranded(bought));
+  // Format 6 could not recover from either.
+  const old = { ...p, version: 6 };
+  assert.ok(usedUp(old, ["purchase"], false).lost);
+  assert.ok(usedUp(old, ["settlement", "depositReturn"], true).lost);
+});
+test("the purchase never uses a number Stellar refuses", () => {
+  assert.notEqual(BigInt(purchase(p).sequence) % (1n << 32n), 0n);
+});
+test("offers recorded in older formats still rebuild exactly", () => {
+  for (const [version, xdr] of Object.entries(recorded))
+    assert.equal(terms(parse(xdr)).version, Number(version));
+});
 test("a wallet that can't take the refund gets time before it is tried", () => {
   const blocked = (now, change) => pass(1, { now, blocked: true, ...change }),
     is = (q, t) => assert.equal(due(q) && digest(due(q)), t && digest(t));
@@ -241,27 +292,34 @@ test("the joint account must carry exactly the expected authority", () => {
     ],
     thresholds: { low_threshold: 2, med_threshold: 2, high_threshold: 2 },
   });
-  const back = depositReturn(p);
-  assert.equal(
-    verifyJoint(p, account(purchase(p), release(p), settlement(p, 0))),
-    0,
+  const back = depositReturn(p),
+    own = reclaim(p),
+    gone = (...args) => verifyJoint(p, ...args);
+  assert.deepEqual(
+    gone(account(purchase(p), release(p), settlement(p, 0), own)),
+    [],
   );
-  // The release was sent while the business had no wallet.
-  assert.equal(verifyJoint(p, account(purchase(p), settlement(p, 0))), 1);
-  assert.throws(() => verifyJoint(p, account(release(p), settlement(p, 0))));
-  assert.equal(verifyJoint(p, account(settlement(p, 1), back), 1), 0);
-  assert.equal(verifyJoint(p, account(back), 1), 1);
-  assert.equal(verifyJoint(p, account(), 1), 2);
+  assert.deepEqual(gone(account(release(p), settlement(p, 0), own)), [
+    "purchase",
+  ]);
+  assert.deepEqual(gone(account(purchase(p), settlement(p, 0), own)), [
+    "release",
+  ]);
+  assert.throws(() => gone(account(purchase(p), release(p), own)));
+  assert.deepEqual(gone(account(settlement(p, 1), back, own), 1), []);
+  assert.deepEqual(gone(account(back, own), 1), ["settlement"]);
+  assert.deepEqual(gone(account(own), 1), ["settlement", "depositReturn"]);
+  assert.equal(gone(account(), 1).length, 3);
   // The deposit can never be the first to go.
-  assert.throws(() => verifyJoint(p, account(settlement(p, 1)), 1));
-  assert.throws(() => verifyJoint(p, account(settlement(p, 0), back), 1));
+  assert.throws(() => verifyJoint(p, account(settlement(p, 1), own), 1));
+  assert.throws(() => verifyJoint(p, account(settlement(p, 0), back, own), 1));
   assert.throws(() =>
-    verifyJoint(p, account(settlement(p, 1), settlement(p, 0), back), 1),
+    verifyJoint(p, account(settlement(p, 1), settlement(p, 0), back, own), 1),
   );
-  const weak = account(settlement(p, 1), back);
+  const weak = account(settlement(p, 1), back, own);
   weak.thresholds.med_threshold = 1;
   assert.throws(() => verifyJoint(p, weak, 1));
-  const extra = account(settlement(p, 1), back);
+  const extra = account(settlement(p, 1), back, own);
   extra.signers.push({ key: Keypair.random().publicKey(), weight: 1 });
   assert.throws(() => verifyJoint(p, extra, 1));
 });
@@ -277,10 +335,10 @@ test("the deposit covers every fee and the reserve each step borrows", () => {
       settlement(largest, 0),
       depositReturn(largest),
     ].reduce((sum, t) => sum + BigInt(t.fee), 0n);
-  // Two for the account and one for each of its five signers.
-  assert.ok(held >= 7n * reserve + BigInt(purchase(largest).fee));
-  // Four signers once it is bought, and USDC for the length of a transaction.
-  assert.ok(held >= 7n * reserve + fees);
+  // Two for the account and one for each of its six signers.
+  assert.ok(held >= 8n * reserve + BigInt(purchase(largest).fee));
+  // Five signers once it is bought, and USDC for the length of a transaction.
+  assert.ok(held >= 8n * reserve + fees);
 });
 test("a payment request is valid only for the next visit, right now", () => {
   const q = pass(1),
@@ -347,13 +405,13 @@ test("terms survive the public memo and only one spelling is accepted", () => {
   const rewrite = (memo) =>
     TransactionBuilder.cloneFrom(make()).addMemo(Memo.text(memo)).build();
   for (const memo of [
-    `U6/1/${cutoff}/4/40.5`,
-    `U6/1/${cutoff}/04/40.50`,
-    `U6/1/${cutoff}/4/040.50`,
-    `U6/1/${cutoff + 1}/4/40.50`,
-    `U6/1/${cutoff}/21/40.50`,
-    `U6/1/${cutoff}`,
-    `U7/1/${cutoff}/4/40.50`,
+    `U7/1/${cutoff}/4/40.5`,
+    `U7/1/${cutoff}/04/40.50`,
+    `U7/1/${cutoff}/4/040.50`,
+    `U7/1/${cutoff + 1}/4/40.50`,
+    `U7/1/${cutoff}/21/40.50`,
+    `U7/1/${cutoff}`,
+    `U8/1/${cutoff}/4/40.50`,
     `U4/1/${cutoff}/4/40.50`,
   ])
     assert.throws(() => terms(rewrite(memo)), undefined, memo);

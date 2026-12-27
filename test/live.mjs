@@ -69,6 +69,7 @@ export async function propose(
   visits,
   duration,
   version,
+  window = 5,
 ) {
   await openRegistry();
   const { now, ledger } = await clock(),
@@ -85,7 +86,7 @@ export async function propose(
       cutoff: now + duration,
       closes: closing(now, duration),
       // Offers allow more ledgers. Fewer keeps these checks short.
-      maxLedger: ledger + 5,
+      maxLedger: ledger + window,
     },
     next(await load(provider)),
   );
