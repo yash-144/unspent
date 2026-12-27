@@ -90,22 +90,34 @@ async function verifyAutomatic(label, setup) {
     ["Paid", "Refunded", "Refunded"],
   );
   assert.equal(p.funding, digest(purchase(p)));
-  assert.equal(p.merged, digest(settlement(p, 1)));
+  const { hash } = p.rows[1];
+  assert.equal(hash, digest(settlement(p, 1)));
   await receipt(setup, p.provider, p.joint);
   await receipt(p.funding, p.customer);
   await receipt(p.rows[0].hash, p.provider, p.customer);
-  const refund = await receipt(p.merged);
+  const refund = await receipt(hash);
   assert.ok(refund.time >= p.cutoff);
-  assert.equal(refund.t.operations.at(-2).destination, p.customer);
-  assert.equal(refund.t.operations.at(-1).destination, p.provider);
+  const payment = refund.t.operations.find((o) => o.type === "payment");
+  assert.equal(payment.destination, p.customer);
+  if (p.version < 6) assert.equal(p.merged, hash);
+  else {
+    // The deposit has a transaction of its own, and it cannot go first.
+    assert.ok(payment.asset.equals(usdc));
+    assert.equal(p.merged, digest(depositReturn(p)));
+    assert.ok((await receipt(p.merged)).time >= refund.time);
+  }
   console.log("Two visits refunded by a transaction nobody signed.");
 }
 await verifyAutomatic(
-  "Automatic refund, sent by the keeper",
+  "Automatic refund in USDC, two Varial wallets",
+  "751cd16bcb27a214f9dc2640f1e73d0569133b96dee5629a72988cf982b95974",
+);
+await verifyAutomatic(
+  "Automatic refund in XLM, sent by the keeper",
   "ff6569b341e797a415acb37a3e6f9bc8717c01ff18e0785e607ef298da717398",
 );
 await verifyAutomatic(
-  "Automatic refund, two Varial wallets",
+  "Automatic refund in XLM, two Varial wallets",
   "ebe4a8f8f65f7b8f2fffe17217046bc3ffdd7c32238dff438f32390f3e75bfee",
 );
 // Format 6, in USDC. The business deleted its account before the end date, so
@@ -133,16 +145,24 @@ assert.ok(paid.asset.equals(usdc));
 assert.equal(gone.merged, digest(depositReturn(gone)));
 assert.ok((await receipt(gone.merged)).time > refunded.time);
 
-console.log("\nAgreed ending, two Varial wallets");
-const agreed =
-  "7e615ed893d2e01db146a07c21d1a45f328a8c4283b742b083ca9394a082fe28";
-const ended = await read(agreed);
-await receipt(agreed, ended.provider, ended.joint);
-await receipt(ended.funding, ended.customer);
-await receipt(ended.rows[0].hash, ended.provider, ended.customer);
-const both = await receipt(ended.merged, ended.provider, ended.customer);
-assert.ok(both.time < ended.cutoff);
-assert.equal(ended.rows.filter((r) => r.state === "Refunded").length, 9);
+async function verifyAgreed(label, setup) {
+  console.log("\n" + label);
+  const p = await read(setup);
+  await receipt(setup, p.provider, p.joint);
+  await receipt(p.funding, p.customer);
+  await receipt(p.rows[0].hash, p.provider, p.customer);
+  const both = await receipt(p.merged, p.provider, p.customer);
+  assert.ok(both.time < p.cutoff);
+  assert.equal(p.rows.filter((r) => r.state === "Refunded").length, 9);
+}
+await verifyAgreed(
+  "Agreed ending in USDC, two Varial wallets",
+  "af72ee838eebe50e662c8b2eeeaa61b7d5c240f8f0ecd12657ababfd9ea92796",
+);
+await verifyAgreed(
+  "Agreed ending in XLM, two Varial wallets",
+  "7e615ed893d2e01db146a07c21d1a45f328a8c4283b742b083ca9394a082fe28",
+);
 console.log("\nUnsold offer, released before its end date");
 const early =
   "6d524f2a5cb7ed63eb281c67b86d194db905256e69371959c4cf48c88cfb4e9b";
@@ -164,5 +184,5 @@ assert.equal(
 assert.ok(ticket.time >= expired.closes);
 await verifyClosure(expired);
 console.log(
-  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 37 receipts match.",
+  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 46 receipts match.",
 );

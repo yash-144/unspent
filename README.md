@@ -38,7 +38,7 @@ It uses only native Stellar operations: claimable balances, pre-authorized trans
 
 Check it yourself without a wallet. `node checkout/verify.mjs` rebuilds a recorded refund from the public offer, and confirms that it ran with zero signatures.
 
-**Try two-party checkout.** Run `npm run checkout` after installation and choose **Try the demo**. No extension is needed ([steps below](#how-to-run)). The [two-profile walkthrough and receipts](docs/checkout.md) cover the offer, the purchase, a signed visit request and the refund. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet, including an automatic refund that needed no prompt. That run used the previous offer format, priced in XLM. **[Real two-wallet evidence](docs/checkout.md#varial-extension-run)** · Check every recorded receipt with `node checkout/verify.mjs`.
+**Try two-party checkout.** Run `npm run checkout` after installation and choose **Try the demo**. No extension is needed ([steps below](#how-to-run)). The [two-profile walkthrough and receipts](docs/checkout.md) cover the offer, the purchase, a signed visit request and the refund. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet, including an automatic refund that needed no prompt. It used USDC prices and the current offer format. **[Real two-wallet evidence](docs/checkout.md#varial-extension-run)** · Check every recorded receipt with `node checkout/verify.mjs`.
 
 **Try recovery on its own.** Run `npm run recovery` after installation. It runs without checkout or the booking demo. Open [the recovery page](http://127.0.0.1:4174) and create a demo wallet. You can reclaim one balance at a time. [Instructions and receipts](docs/recovery.md)
 
@@ -134,7 +134,7 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 |---|---|
 | `npm test` | 49 offline tests of offers, payments, refunds, signers, deadlines and fees |
 | `npm run lint` | ESLint and Prettier. [GitHub runs this, the tests, an audit and both builds](.github/workflows/checks.yml) on every push. |
-| `node checkout/verify.mjs` | Read-only verification of 37 receipts, including refunds nobody signed |
+| `node checkout/verify.mjs` | Read-only verification of 46 receipts, including refunds nobody signed |
 | `npm run test:practice` | Walks the demo mode as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
 | `npm run test:refund` | Eleven live Testnet scenarios, including attacks on the refund. About three minutes. |
 | `node test/closed-browser.mjs` | A business closes its wallet, a customer’s wallet stops accepting USDC, and an older pass meets a closed wallet. The page gets the customer their money each time. Requires Chrome and `npm run checkout`. |
