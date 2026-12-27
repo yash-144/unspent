@@ -14,6 +14,7 @@ Unspent tests whether a customer can recover unused prepaid services without ask
 | [checkout/actions.mjs](../checkout/actions.mjs) | Rereads the ledger, rechecks eligibility and signs each step |
 | [refund.mjs](../checkout/refund.mjs), [keeper.mjs](../checkout/keeper.mjs), [registry.mjs](../checkout/registry.mjs) | Sends refunds that are due, without keys |
 | [checkout/usdc.mjs](../checkout/usdc.mjs) | Swaps test XLM for Circle’s test USDC |
+| [checkout/closure.mjs](../checkout/closure.mjs) | Deletes the demo business, to test the refund |
 | [checkout/pending.mjs](../checkout/pending.mjs) | Steps whose outcome is not known yet |
 | [checkout/use-offer.mjs](../checkout/use-offer.mjs) | Offer polling and countdown |
 | [start.jsx](../checkout/start.jsx), [offer.jsx](../checkout/offer.jsx), [share.jsx](../checkout/share.jsx) | Checkout screens |
@@ -180,7 +181,7 @@ Public account relationships, amounts and timing are visible on the ledger. Keep
 | Integration tests | Three funded units. Reject provider-only and customer-only early release, early customer recovery, late joint release and double claims. Verify one successful joint redemption and two independent recoveries. |
 | Outage rehearsal | Stop the application, discard its state, open the independent client on a fresh profile, discover eligible entries, pay customer fees and verify the accounting invariant. |
 | UX and reliability | Keyboard approval, cancellation without charge, duplicate clicks, stale request, ambiguous timeout and a clear recovery path after reload. Show the network on all money screens. |
-| CI | [Checks](../.github/workflows/checks.yml) run on Node 22.12 and 24 for every push: lint, offline tests, a dependency audit and both builds. [Testnet](../.github/workflows/testnet.yml) runs the live tests when started by hand. |
+| CI | [Checks](../.github/workflows/checks.yml) run on Node 22.12 and 24 for every push: lint, offline tests, a dependency audit and both builds. [Testnet](../.github/workflows/testnet.yml) runs the live tests when started by hand. [Refunds](../.github/workflows/refunds.yml) sends due refunds on a schedule. |
 
 Use [Testnet and Friendbot](https://developers.stellar.org/docs/networks) sparingly. Fund one setup identity per run, then provision the other identities from it. Testnet can reset and erase public history. Preserve sanitized run records with hashes, ledger numbers, expected outcomes and reproducible commands. Never substitute fixture data for a failed live run without a visible label.
 

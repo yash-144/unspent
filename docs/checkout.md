@@ -63,7 +63,7 @@ Every transaction of a pass is issued by its joint account. The sequence numbers
 
 **USDC only passes through.** An account can’t be closed while it holds a token. If the joint account were open to USDC all the time, a stranger could send it 0.0000001 USDC and lock the deposit in. So every step opens the account to USDC, uses it and closes it again inside one transaction. Between transactions Stellar refuses any USDC sent there.
 
-**Who sends it.** Any open pass page, without a wallet. [The keeper](../checkout/keeper.mjs) covers passes nobody has open. Each offer sends one stroop to a [registry address](../checkout/registry.mjs) derived from a hash, so nobody holds its key, and the keeper reads the offers from there. It is not running on a schedule. Someone has to start it.
+**Who sends it.** Any open pass page, without a wallet. [The keeper](../checkout/keeper.mjs) covers passes nobody has open. Each offer sends one stroop to a [registry address](../checkout/registry.mjs) derived from a hash, so nobody holds its key, and the keeper reads the offers from there. [GitHub runs it](https://github.com/yash-144/unspent/actions/workflows/refunds.yml) four times an hour at best. GitHub can delay or skip a run when it is busy, and it stops schedules in a repository that has been quiet for 60 days. If that happens, nothing is lost. Anyone can still send the refund, and the customer can claim alone a day after the end date.
 
 **What happens if it fails.** A pre-authorized transaction works once, even when it fails. The refund can only fail if the customer’s own wallet can’t take it, because it was closed or stopped accepting USDC. The page and the keeper check that first and wait, and the page offers the customer a button to accept USDC again. If a stranger sends it anyway, or a day passes, the customer claims alone. The failed attempt has used its sequence number, so the deposit return becomes valid. The provider never needs the customer’s signature for it.
 
@@ -83,7 +83,7 @@ Every transaction of a pass is issued by its joint account. The sequence numbers
 - Nineteen unused visits were refunded in one transaction · [refund](https://horizon-testnet.stellar.org/transactions/7460f1fa89f0011e852b378ef189e752289cc90999ced828c127bd39157c3a05)
 - Three customers held a request each while the provider made another payment. All three links still worked, in reverse order.
 
-A refund after a month or more has not been observed. These runs used end dates under two minutes.
+These runs used end dates under two minutes. Two passes with a full day to run were started on December 27, 2026, with one visit paid on each and their keys thrown away. Both end at 07:15:50 UTC on December 28, and only the schedule or a visitor can send their refunds. Open them to see what happened · [business still there](https://unspentstellar.vercel.app/#c2f857fb2bbca0bdec8cd710c735ab4ce336e1f6151d23d646a4a83c4aecfeed) · [business deleted](https://unspentstellar.vercel.app/#34591b7cc5d131bbe7ad3ddf65c95da88d0235e10611a421d2aa954c9d2aa295). A refund after a month or more has not been observed.
 
 ## Where the money goes
 

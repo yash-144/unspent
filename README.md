@@ -1,6 +1,7 @@
 # Unspent
 
 [![Checks](https://github.com/yash-144/unspent/actions/workflows/checks.yml/badge.svg)](https://github.com/yash-144/unspent/actions/workflows/checks.yml)
+[![Refunds](https://github.com/yash-144/unspent/actions/workflows/refunds.yml/badge.svg)](https://github.com/yash-144/unspent/actions/workflows/refunds.yml)
 
 **Buy the package. Pay per visit.**
 
@@ -10,7 +11,7 @@ Unspent splits one prepaid package into a payment for each visit. At check-in, b
 
 Prices are in USDC, using [Circle’s test USDC on Stellar](https://developers.circle.com/stablecoins/usdc-contract-addresses).
 
-**[Try it live](https://unspentstellar.vercel.app)** · no wallet or installation needed · choose **Try the demo**
+**[Try it live](https://unspentstellar.vercel.app)** · no wallet or installation needed · choose **Try the demo**, then try to break it with **Close this business**
 
 [Watch the demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Captions](media/unspent.srt) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
 
@@ -28,7 +29,7 @@ offer ─┬─ purchase ── visit 1 ── visit 2 ── … ── refund 
 ```
 
 - **Each visit replaces the refund.** Paying for a visit removes the approved refund and approves one that is a visit smaller, in the same transaction. There is never a moment without one.
-- **Anyone can send it.** After the end date it needs no signature. Any open pass page sends it, and so does [a small script](checkout/keeper.mjs) that holds no keys, no database and no money.
+- **Nobody has to ask for it.** After the end date it needs no signature. [A small script](checkout/keeper.mjs) that holds no keys, no database and no money [runs on a schedule](https://github.com/yash-144/unspent/actions/workflows/refunds.yml) and sends whatever is due. Any open pass page sends it too, and so can a stranger.
 - **It needs nothing from the business.** On Testnet a business [deleted its account](https://horizon-testnet.stellar.org/transactions/c54dfd3c69518512a621f3950d0a4a6c4e60ea428d360b2495ecbab214c34938) in the middle of a pass. After the end date [the customer’s USDC arrived anyway](https://horizon-testnet.stellar.org/transactions/1f98148d2d9a61d40ba847cc61acfd6d174c2e7d5f4ade78c875e1eb0d1be4f6), with zero signatures.
 - **The business has a reason to send it.** Its deposit comes back in a second approved transaction, which Stellar refuses until the refund has been sent.
 - **It works from day one.** The transactions are fixed when the offer is made, so the approval is on the ledger before the customer locks any money.
@@ -72,6 +73,8 @@ Open [127.0.0.1:4175](http://127.0.0.1:4175). This one command also serves the r
 4. Choose **Continue as business**, **Ask for payment for visit 1**, **Continue as customer** and **Pay 2 USDC now**.
 5. Open **The refund already approved** to see the transaction Stellar is holding. Then do nothing. When the countdown ends, the page changes to **You got 4 USDC back** by itself.
 6. Switch the demo side to **Business** to see that the deposit came back right after the refund.
+
+**Now shut the business down.** Run the demo again. After the first payment, switch to **Business** and choose **Close this business**. That deletes its wallet from Stellar. Switch back to the customer and wait. The refund arrives anyway.
 
 The transactions are real Stellar Testnet transactions. The two keys are held in that tab's `sessionStorage`, so one person controls both sides. This demonstrates the transactions, not independent custody. The [Varial run](docs/checkout.md#varial-extension-run) used separately held keys.
 
@@ -132,14 +135,14 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 
 | Command | What it checks |
 |---|---|
-| `npm test` | 49 offline tests of offers, payments, refunds, signers, deadlines and fees |
+| `npm test` | 50 offline tests of offers, payments, refunds, signers, deadlines and fees |
 | `npm run lint` | ESLint and Prettier. [GitHub runs this, the tests, an audit and both builds](.github/workflows/checks.yml) on every push. |
 | `node checkout/verify.mjs` | Read-only verification of 46 receipts, including refunds nobody signed |
 | `npm run test:practice` | Walks the demo mode as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
 | `npm run test:refund` | Eleven live Testnet scenarios, including attacks on the refund. About three minutes. |
 | `node test/closed-browser.mjs` | A business closes its wallet, a customer’s wallet stops accepting USDC, and an older pass meets a closed wallet. The page gets the customer their money each time. Requires Chrome and `npm run checkout`. |
 | `node test/older-browser.mjs` | Finishes a pass from before automatic refunds in the page. Same requirements. |
-| `npm run keeper` | Sends every refund that is due, for passes nobody has open |
+| `npm run keeper` | Sends every refund that is due, for passes nobody has open. [GitHub runs it](.github/workflows/refunds.yml) on a schedule. |
 | `npm run test:checkout` | Two disposable signers with simulated extension messages. Requires Chrome and the [two local servers](docs/checkout.md) |
 | `npm run build` | Build the React guide |
 | `node demo/verify.mjs` | Read-only replay check of signer thresholds, predicates, balance IDs, ledger times, recipient and net recovery against [public run data](docs/run.ndjson) |
@@ -153,7 +156,7 @@ Anyone prepaying a provider for a series of visits. The same offer covers drivin
 
 ## Boundaries and next steps
 
-This is a hackathon prototype on Stellar Testnet. Packages are priced in Circle’s test USDC, which has no value. The deposit, fees and network reserves are in test XLM, so both people still need a little XLM. Circle can freeze USDC in any wallet, and Unspent can’t prevent that. Stellar [resets Testnet](https://developers.stellar.org/docs/networks) a few times a year, so a package with a long deadline can be wiped before it ends. Automatic means that nobody has to approve the refund. Somebody still has to send it, which can be an open page, the script or a stranger. In demo mode, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
+This is a hackathon prototype on Stellar Testnet. Packages are priced in Circle’s test USDC, which has no value. The deposit, fees and network reserves are in test XLM, so both people still need a little XLM. Circle can freeze USDC in any wallet, and Unspent can’t prevent that. Stellar [resets Testnet](https://developers.stellar.org/docs/networks) a few times a year, so a package with a long deadline can be wiped before it ends. Automatic means that nobody has to approve the refund. Something still has to send it. GitHub starts the script every 15 minutes at best and often later, so a refund can take a while to arrive if nobody has the pass open. In demo mode, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
 
 [Product](docs/product.md) · [Mantine UX specification](docs/interface.md) · [System design and trust boundaries](docs/engineering.md) · [Phased delivery and test gates](docs/delivery.md) · [MIT license](LICENSE)
 
