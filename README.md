@@ -29,7 +29,7 @@ offer ─┬─ purchase ── visit 1 ── visit 2 ── … ── refund 
 ```
 
 - **Each visit replaces the refund.** Paying for a visit removes the approved refund and approves one that is a visit smaller, in the same transaction. There is never a moment without one.
-- **Nobody has to ask for it.** After the end date it needs no signature. [A small script](checkout/keeper.mjs) that holds no keys, no database and no money [runs on a schedule](https://github.com/yash-144/unspent/actions/workflows/refunds.yml) and sends whatever is due. Any open pass page sends it too, and so can a stranger.
+- **Nobody has to ask for it.** After the end date it needs no signature. [A small script](checkout/keeper.mjs) that holds no keys, no database and no money sends whatever is due. Any open pass page sends it too, and so can a stranger. GitHub is set to run the script four times an hour, but [its run history](https://github.com/yash-144/unspent/actions/workflows/refunds.yml) shows whether it really has.
 - **It needs nothing from the business.** On Testnet a business [deleted its account](https://horizon-testnet.stellar.org/transactions/c54dfd3c69518512a621f3950d0a4a6c4e60ea428d360b2495ecbab214c34938) in the middle of a pass. After the end date [the customer’s USDC arrived anyway](https://horizon-testnet.stellar.org/transactions/1f98148d2d9a61d40ba847cc61acfd6d174c2e7d5f4ade78c875e1eb0d1be4f6), with zero signatures.
 - **The business has a reason to send it.** Its deposit comes back in a second approved transaction, which Stellar refuses until the refund has been sent.
 - **It works from day one.** The transactions are fixed when the offer is made, so the approval is on the ledger before the customer locks any money.
@@ -39,7 +39,7 @@ It uses only native Stellar operations: claimable balances, pre-authorized trans
 
 Check it yourself without a wallet. `node checkout/verify.mjs` rebuilds a recorded refund from the public offer, and confirms that it ran with zero signatures.
 
-**Try two-party checkout.** Run `npm run checkout` after installation and choose **Try the demo**. No extension is needed ([steps below](#how-to-run)). The [two-profile walkthrough and receipts](docs/checkout.md) cover the offer, the purchase, a signed visit request and the refund. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet, including an automatic refund that needed no prompt. It used USDC prices and the current offer format. **[Real two-wallet evidence](docs/checkout.md#varial-extension-run)** · Check every recorded receipt with `node checkout/verify.mjs`.
+**Try two-party checkout.** Run `npm run checkout` after installation and choose **Try the demo**. No extension is needed ([steps below](#how-to-run)). The [two-profile walkthrough and receipts](docs/checkout.md) cover the offer, the purchase, a signed visit request and the refund. The automated browser test uses the real SDK and disposable Testnet signers with simulated extension prompts. A separate run passed with two real Varial 5.55.0 extension wallets on Testnet, including an automatic refund that needed no prompt. It used USDC prices and offer format 6. **[Real two-wallet evidence](docs/checkout.md#varial-extension-run)** · Check every recorded receipt with `node checkout/verify.mjs`.
 
 **Try recovery on its own.** Run `npm run recovery` after installation. It runs without checkout or the booking demo. Open [the recovery page](http://127.0.0.1:4174) and create a demo wallet. You can reclaim one balance at a time. [Instructions and receipts](docs/recovery.md)
 
@@ -135,14 +135,14 @@ The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The sepa
 
 | Command | What it checks |
 |---|---|
-| `npm test` | 50 offline tests of offers, payments, refunds, signers, deadlines and fees |
+| `npm test` | 53 offline tests of offers, payments, refunds, signers, deadlines and fees |
 | `npm run lint` | ESLint and Prettier. [GitHub runs this, the tests, an audit and both builds](.github/workflows/checks.yml) on every push. |
 | `node checkout/verify.mjs` | Read-only verification of 46 receipts, including refunds nobody signed |
 | `npm run test:practice` | Walks the demo mode as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
-| `npm run test:refund` | Eleven live Testnet scenarios, including attacks on the refund. About three minutes. |
-| `node test/closed-browser.mjs` | A business closes its wallet, a customer’s wallet stops accepting USDC, and an older pass meets a closed wallet. The page gets the customer their money each time. Requires Chrome and `npm run checkout`. |
+| `npm run test:refund` | Seventeen live Testnet scenarios, including attacks on the refund and the deposit. About four minutes. |
+| `node test/closed-browser.mjs` | A business closes its wallet, a customer’s wallet stops accepting USDC, and an older pass meets a closed wallet. A payment fails, and a deposit’s way back is wasted on purpose. The page gets each person their money. Requires Chrome and `npm run checkout`. |
 | `node test/older-browser.mjs` | Finishes a pass from before automatic refunds in the page. Same requirements. |
-| `npm run keeper` | Sends every refund that is due, for passes nobody has open. [GitHub runs it](.github/workflows/refunds.yml) on a schedule. |
+| `npm run keeper` | Sends every refund that is due, for passes nobody has open. [Its GitHub schedule](.github/workflows/refunds.yml) |
 | `npm run test:checkout` | Two disposable signers with simulated extension messages. Requires Chrome and the [two local servers](docs/checkout.md) |
 | `npm run build` | Build the React guide |
 | `node demo/verify.mjs` | Read-only replay check of signer thresholds, predicates, balance IDs, ledger times, recipient and net recovery against [public run data](docs/run.ndjson) |
@@ -156,7 +156,7 @@ Anyone prepaying a provider for a series of visits. The same offer covers drivin
 
 ## Boundaries and next steps
 
-This is a hackathon prototype on Stellar Testnet. Packages are priced in Circle’s test USDC, which has no value. The deposit, fees and network reserves are in test XLM, so both people still need a little XLM. Circle can freeze USDC in any wallet, and Unspent can’t prevent that. Stellar [resets Testnet](https://developers.stellar.org/docs/networks) a few times a year, so a package with a long deadline can be wiped before it ends. Automatic means that nobody has to approve the refund. Something still has to send it. GitHub starts the script every 15 minutes at best and often later, so a refund can take a while to arrive if nobody has the pass open. In demo mode, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
+This is a hackathon prototype on Stellar Testnet. Packages are priced in Circle’s test USDC, which has no value. The deposit, fees and network reserves are in test XLM, so both people still need a little XLM. Circle can freeze USDC in any wallet, and Unspent can’t prevent that. Stellar [resets Testnet](https://developers.stellar.org/docs/networks) a few times a year, so a package with a long deadline can be wiped before it ends. Automatic means that nobody has to approve the refund. Something still has to send it. If nobody opens the pass and the script doesn’t run, the refund waits, and the customer can claim alone a day after the end date. In demo mode, one person holds both keys in one tab. In the original shutdown demo, the runner holds the disposable customer key and stays online. Both roles are simulated on one machine. The scripted recovery worker expects exactly two matching balances in one page on an isolated account. The separate browser tool supports manual selection. The two-wallet test used isolated browser profiles on one machine. Disputes, independent verification of service delivery, fiat settlement and real-world deployment are outside this build. Either party can withhold approval. A customer still needs signing access, a fee balance and network access.
 
 [Product](docs/product.md) · [Mantine UX specification](docs/interface.md) · [System design and trust boundaries](docs/engineering.md) · [Phased delivery and test gates](docs/delivery.md) · [MIT license](LICENSE)
 
