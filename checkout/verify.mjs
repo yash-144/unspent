@@ -15,7 +15,7 @@ import {
 // The ledger proves which keys signed. That separate Varial wallets held them,
 // and that one tab held both demo keys, comes from docs/checkout.md.
 const runs = {
-  "Demo mode, shown in the film":
+  "Archived XLM demo with manual recovery":
     "aa55bccc24158b429af9787dfeaeba156bcb8ebdcf0b7cb7cb42eace06e25902",
   "Two Varial wallets, recovery with the checkout server stopped":
     "af072c00fdc9adcd536be67af0da4f56f9aaea6260fd0e9b174aef6712667d83",
@@ -28,7 +28,8 @@ async function receipt(hash, ...signers) {
   assert.equal(digest(t), hash);
   assert.equal(r.successful, true);
   assert.equal(t.signatures.length, signers.length);
-  for (const address of signers) signature(t, address);
+  for (const signer of signers)
+    signature(t, typeof signer === "function" ? signer(t) : signer);
   console.log(hash, signers.length, "signature(s)", r.created_at);
   return {
     t,
@@ -36,6 +37,59 @@ async function receipt(hash, ...signers) {
     fee: BigInt(r.fee_charged),
   };
 }
+// Verify the walkthrough independently of older Testnet history.
+async function verifyDemo() {
+  console.log("Unspent demo · three driving lessons");
+  const offer =
+    "8a06b024cdf476ad2841d6741459b5817ed426d4586435c9536a77b6a7709888";
+  const p = await read(offer);
+  assert.deepEqual(
+    p.rows.map((r) => r.state),
+    ["Paid", "Refunded", "Refunded"],
+  );
+  assert.equal(p.funding, digest(purchase(p)));
+  assert.equal(p.rows[1].hash, p.rows[2].hash);
+  assert.equal(p.rows[1].hash, digest(settlement(p, 1)));
+  await receipt(offer, p.provider, p.joint);
+  await receipt(p.funding, p.customer);
+  const lesson = await receipt(p.rows[0].hash, p.provider, p.customer);
+  const closure = await receipt(
+    "e2844ba5feba464db9041b9dced6676906d3ae51d6d667e93102638bd5ad7650",
+    p.provider,
+    // The temporary destination also signs to accept the school's USDC.
+    (t) => t.operations[0].destination,
+  );
+  assert.equal(closure.t.source, p.provider);
+  assert.equal(closure.t.operations[0].type, "createAccount");
+  assert.equal(closure.t.operations.at(-1).type, "accountMerge");
+  assert.equal(
+    closure.t.operations.at(-1).destination,
+    closure.t.operations[0].destination,
+  );
+  assert.ok(lesson.time <= closure.time && closure.time < p.cutoff);
+  const refund = await receipt(p.rows[1].hash);
+  assert.ok(refund.time >= p.cutoff);
+  for (const [tx, destination, amount] of [
+    [lesson.t, p.provider, 2],
+    [refund.t, p.customer, 4],
+  ]) {
+    assert.ok(
+      tx.operations.some(
+        (op) =>
+          op.type === "payment" &&
+          op.destination === destination &&
+          op.asset.equals(usdc) &&
+          Number(op.amount) === amount,
+      ),
+    );
+  }
+  console.log(
+    "Verified 2 USDC paid and 4 USDC refunded after closure with zero new signatures.",
+  );
+}
+await verifyDemo();
+if (process.argv.includes("--demo")) process.exit(0);
+
 async function verifyClosure(pack) {
   assert.ok(pack.version >= 2);
   assert.equal(pack.merged, digest(mergeReserve(pack)));
@@ -192,5 +246,5 @@ assert.equal(
 assert.ok(ticket.time >= expired.closes);
 await verifyClosure(expired);
 console.log(
-  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 55 receipts match.",
+  "Provider recovered 2.50099 test XLM and the unused ticket.\n\nPASSED. All 60 receipts match.",
 );

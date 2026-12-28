@@ -5,19 +5,19 @@
 
 **Buy the package. Pay per visit.**
 
-You pay upfront for ten driving lessons, eight physiotherapy sessions or a course of salon visits. After the first one, the business closes. Who gives you the rest back?
+You prepay for three driving lessons. After the first one, the school closes. Who gives you the rest back?
 
-Unspent splits one prepaid package into a payment for each visit. At check-in, both people approve one payment. **What the customer never uses comes back by itself.** The refund is approved before the customer pays, so after the end date it needs no signature and no login. It arrives even if the business has deleted its wallet.
+With Unspent, you set aside the full price on Stellar. At each visit, the business requests payment for one lesson and you approve it. When the pass expires, the unused balance returns to you automatically. The refund was approved at checkout, so it works even if the business has deleted its wallet.
 
 Prices are in USDC, using [Circle’s test USDC on Stellar](https://developers.circle.com/stablecoins/usdc-contract-addresses).
 
 **[Try it live](https://unspentstellar.vercel.app)** · no wallet or installation needed · choose **Try the demo**, then try to break it with **Close this business**
 
-[Watch the demo](https://raw.githubusercontent.com/yash-144/unspent/main/media/unspent.mp4) · [Video file](media/unspent.mp4) · [Captions](media/unspent.srt) · [Testnet evidence](#verify-the-recorded-run) · [Implementation plan](docs/delivery.md)
+**[Watch the demo · 1 min 58 sec](media/unspent-demo.mp4?raw=true)** · [MP4](media/unspent-demo.mp4) · [English captions](media/unspent-demo.srt) · [Chapters and receipts](media/unspent-full-orbit.md) · [Implementation plan](docs/delivery.md)
 
-The 71-second film was recorded before refunds became automatic and prices moved to USDC, so it shows test XLM and the customer claiming by hand. It walks through demo mode, then repeats the flow with two real Varial wallets. It is an edited, silent sequence of screen captures.
+Follow one pass from both sides. The customer locks **6 USDC**, the school requests **2 USDC** for lesson one, and the customer approves. When the school closes, the remaining **4 USDC** return at expiry. The silent video shows one Stellar Testnet run with the wait shortened.
 
-![Unspent checkout, offering demo wallets or a Varial connection](media/cover.png)
+[![Watch the Unspent demo. What if the driving school closes after one of three prepaid lessons?](media/unspent-demo.jpg)](media/unspent-demo.mp4?raw=true)
 
 ## The refund is approved before the purchase
 
@@ -30,7 +30,7 @@ offer ─┬─ purchase ── visit 1 ── visit 2 ── … ── refund 
 
 - **Each visit replaces the refund.** Paying for a visit removes the approved refund and approves one that is a visit smaller, in the same transaction. There is never a moment without one.
 - **Nobody has to ask for it.** After the end date it needs no signature. [A small script](checkout/keeper.mjs) that holds no keys, no database and no money sends whatever is due. Any open pass page sends it too, and so can a stranger. GitHub is set to run the script four times an hour, but [its run history](https://github.com/yash-144/unspent/actions/workflows/refunds.yml) shows whether it really has.
-- **It needs nothing from the business.** On Testnet a business [deleted its account](https://horizon-testnet.stellar.org/transactions/c54dfd3c69518512a621f3950d0a4a6c4e60ea428d360b2495ecbab214c34938) in the middle of a pass. After the end date [the customer’s USDC arrived anyway](https://horizon-testnet.stellar.org/transactions/1f98148d2d9a61d40ba847cc61acfd6d174c2e7d5f4ade78c875e1eb0d1be4f6), with zero signatures.
+- **It needs nothing from the business.** On Testnet a business [deleted its account](https://horizon-testnet.stellar.org/transactions/e2844ba5feba464db9041b9dced6676906d3ae51d6d667e93102638bd5ad7650) in the middle of a pass. After the end date [the customer’s USDC arrived anyway](https://horizon-testnet.stellar.org/transactions/3c226361153fdae8d64db213996aabc4106dc0fc46fce15e91ff8da860a0abd8), with zero signatures.
 - **The business has a reason to send it.** Its deposit comes back in a second approved transaction, which Stellar refuses until the refund has been sent.
 - **It works from day one.** The transactions are fixed when the offer is made, so the approval is on the ledger before the customer locks any money.
 - **There is a way out if it fails.** If the customer’s own wallet can’t take USDC on the day, or nobody sends the refund, the customer claims alone a day after the end date from a [separate page](docs/recovery.md).
@@ -67,14 +67,18 @@ npm run checkout
 
 Open [127.0.0.1:4175](http://127.0.0.1:4175). This one command also serves the recovery page at `/recovery/`.
 
-1. Choose **Try the demo**. Friendbot funds two disposable accounts, a provider and a customer. The customer swaps some test XLM for test USDC on Stellar’s own exchange.
-2. As the provider, choose **Create offer**. The customer address is filled in. The default is three visits at 2 USDC, with the refund after four minutes. Set your own visits and price first if you like, and the amounts below change to match.
-3. Choose **Continue as customer**, then **Lock 6 USDC**.
-4. Choose **Continue as business**, **Ask for payment for visit 1**, **Continue as customer** and **Pay 2 USDC now**.
-5. Open **The refund already approved** to see the transaction Stellar is holding. Then do nothing. When the countdown ends, the page changes to **You got 4 USDC back** by itself.
-6. Switch the demo side to **Business** to see that the deposit came back right after the refund.
+To follow the video, first choose **Try the demo**. Friendbot funds two disposable accounts. The customer swaps some test XLM for test USDC on Stellar’s exchange. As the business, choose **Create offer** with the default three driving lessons at 2 USDC each and a four-minute deadline.
 
-**Now shut the business down.** Run the demo again. After the first payment, switch to **Business** and choose **Close this business**. That deletes its wallet from Stellar. Switch back to the customer and wait. The refund arrives anyway.
+| Video | View | What to do |
+|---|---|---|
+| 0:00 | Customer | Choose **Continue as customer**, review the offer and select **Lock 6 USDC**. |
+| 0:22 | Business | Choose **Continue as business**, then **Ask for payment for visit 1**. The school has earned nothing yet. |
+| 0:43 | Customer | Choose **Continue as customer**, then **Pay 2 USDC now**. Check that 4 USDC remain. |
+| 1:04 | Business | Switch to **Business** and choose **Close this business** before the pass expires. This deletes the demo business’s Stellar account. |
+| 1:24 | Customer | Choose **Continue as customer** and leave the pass open. The video speeds up the countdown. |
+| 1:51 | Result | Look for **You got 4 USDC back** and the two refunded visits. |
+
+To see the normal deposit return, repeat the steps and leave the business open. After the refund, switch to **Business** to check its deposit.
 
 The transactions are real Stellar Testnet transactions. The two keys are held in that tab's `sessionStorage`, so one person controls both sides. This demonstrates the transactions, not independent custody. The [Varial run](docs/checkout.md#varial-extension-run) used separately held keys.
 
@@ -122,7 +126,13 @@ Closure does not unlock funds. The agreed deadline does. The demo automates subm
 
 ## Verify the recorded run
 
-The film shows the default three-visit package with earlier wording. It calls demo mode “practice”, and some button names differ. It combines screen captures of two Testnet runs, one with demo wallets and one with [two Varial wallets](docs/checkout.md#varial-extension-run), with waiting time shortened. It was recorded before refunds became automatic and prices moved to USDC. Run `node checkout/verify.mjs` to check the receipts from both, an earlier Varial run, two offers nobody bought, and automatic refunds in XLM and USDC. The table below covers the separate automated shutdown guide. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
+Run `node checkout/verify.mjs --demo` to check the [five transactions in the video](media/unspent-full-orbit.md#verify-this-run-on-stellar-testnet). This read-only check needs internet access and no wallet. It verifies the 2 USDC payment, the school’s account closure before expiry and the unsigned 4 USDC refund to the customer after expiry.
+
+For the full set of receipts, run `node checkout/verify.mjs`. The [earlier XLM walkthrough](media/unspent.mp4) and its [captions](media/unspent.srt) show manual recovery with demo wallets and [two Varial wallets](docs/checkout.md#varial-extension-run).
+
+### Separate scripted shutdown guide
+
+The table below covers the XLM exercise run by `npm run demo`. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
 
 | UTC | Operation | Horizon transaction |
 |---|---|---|
@@ -133,11 +143,14 @@ The film shows the default three-visit package with earlier wording. It calls de
 
 The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The separate demo fee account covers earlier transaction fees. Account setup and ledger reserves also require XLM. The initial authorization rejection can occur before ledger inclusion. The [worker](demo/merchant.mjs) checks the rejection code in each fresh run.
 
+## Checks
+
 | Command | What it checks |
 |---|---|
 | `npm test` | 53 offline tests of offers, payments, refunds, signers, deadlines and fees |
 | `npm run lint` | ESLint and Prettier. [GitHub runs this, the tests, an audit and both builds](.github/workflows/checks.yml) on every push. |
-| `node checkout/verify.mjs` | Read-only verification of 55 receipts, including refunds nobody signed |
+| `node checkout/verify.mjs --demo` | Check the five receipts from the driving school video |
+| `node checkout/verify.mjs` | Read-only verification of all 60 receipts, including the five from the video |
 | `npm run test:practice` | Walks the demo mode as a visitor. Requires Chrome and `npm run checkout`. About five minutes. |
 | `npm run test:refund` | Seventeen live Testnet scenarios, including attacks on the refund and the deposit. About four minutes. |
 | `node test/closed-browser.mjs` | A business closes its wallet, a customer’s wallet stops accepting USDC, and an older pass meets a closed wallet. A payment fails, and a deposit’s way back is wasted on purpose. The page gets each person their money. Requires Chrome and `npm run checkout`. |

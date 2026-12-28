@@ -1,0 +1,95 @@
+1
+00:00:00,000 --> 00:00:07,000
+You prepaid for three driving lessons.
+What if the school closes after one?
+
+2
+00:00:07,000 --> 00:00:12,000
+Customer · Check the offer.
+Three lessons cost 2 USDC each.
+
+3
+00:00:12,000 --> 00:00:16,000
+Lock 6 USDC on Stellar for the full pass.
+
+4
+00:00:16,000 --> 00:00:22,000
+All 6 USDC are set aside.
+The school has earned nothing yet.
+
+5
+00:00:22,000 --> 00:00:28,000
+Over to the driving school.
+How does it get paid for lesson one?
+
+6
+00:00:28,000 --> 00:00:36,000
+Business · The customer has arrived.
+Request payment for the first visit.
+
+7
+00:00:36,000 --> 00:00:43,000
+Send the customer a payment link.
+The school still needs their approval.
+
+8
+00:00:43,000 --> 00:00:49,000
+Back to your pass.
+You decide whether to pay.
+
+9
+00:00:49,000 --> 00:00:53,000
+Customer · Check the payment request.
+
+10
+00:00:53,000 --> 00:00:57,000
+Approve 2 USDC to start lesson one.
+
+11
+00:00:57,000 --> 00:01:04,000
+The school gets 2 USDC.
+4 USDC stay locked for the other lessons.
+
+12
+00:01:04,000 --> 00:01:10,000
+Then the school closes.
+What happens to the two unused lessons?
+
+13
+00:01:10,000 --> 00:01:18,000
+Business · Close the school’s Stellar
+account before the pass expires.
+
+14
+00:01:18,000 --> 00:01:24,000
+The account is gone.
+The school can no longer sign a refund.
+
+15
+00:01:24,000 --> 00:01:30,000
+Back to your pass.
+You still have 4 USDC left.
+
+16
+00:01:30,000 --> 00:01:34,000
+Customer · Leave the pass open.
+You approved the refund at checkout.
+
+17
+00:01:34,000 --> 00:01:38,000
+The countdown speeds up.
+
+18
+00:01:38,000 --> 00:01:44,000
+The pass expires and sends the refund.
+Nobody needs to sign again.
+
+19
+00:01:44,000 --> 00:01:51,000
+You got 4 USDC back
+for the two unused lessons.
+
+20
+00:01:51,000 --> 00:01:58,000
+One lesson paid. Two refunded.
+The school earned 2 USDC. You got 4 back.
