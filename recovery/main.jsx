@@ -192,7 +192,7 @@ function App() {
                 </Stack>
                 <Divider label="or try the demo" />
                 <Text size="sm">
-                  We’ll make a demo wallet with two payments of 2 XLM. You can
+                  We’ll make a demo wallet with two payments of 2 USDC. You can
                   take them back after about 20 seconds. The wallet is deleted
                   when you reload this page.
                 </Text>

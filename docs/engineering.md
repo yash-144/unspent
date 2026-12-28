@@ -2,7 +2,7 @@
 
 Unspent tests whether a customer can recover unused prepaid services without asking the provider or the original application for permission. A driving school might sell three lessons, a salon three visits or a tutor three classes. The ledger handles the same three units in each case. It has no information about the service delivered.
 
-**Scope** — Phase 0 is a local, scripted proof with disposable accounts and native Stellar Testnet XLM. Later prototypes are documented in the [standalone recovery](recovery.md) and [two-party checkout](checkout.md) guides. Those guides describe which proposed features have shipped. Do not use real money, production keys or personal wallet credentials in the demo.
+**Scope** — Phase 0 is a local, scripted proof with disposable accounts and Circle’s test USDC on Stellar Testnet. Later prototypes are documented in the [standalone recovery](recovery.md) and [two-party checkout](checkout.md) guides. Those guides describe which proposed features have shipped. Do not use real money, production keys or personal wallet credentials in the demo.
 
 ## Code layout
 
@@ -43,11 +43,11 @@ React guide ── local Node runner
                                             └── public Stellar Testnet
 ```
 
-1. **Fund.** The runner generates a new customer key. The [package worker](../demo/merchant.mjs) creates the remaining Testnet identities. A customer commits 6 XLM in three separate balances of 2 XLM each. The demo sets the cutoff to 45 seconds after the reference ledger's close, so part of that window elapses during funding.
-2. **Deliver one unit.** The script first checks that a provider-only attempt fails with `op_bad_auth`. It then signs as both customer and provider. One balance is consumed, paying the provider 2 XLM. That leaves 4 XLM in two balances.
+1. **Fund.** The runner generates a new customer key. The [package worker](../demo/merchant.mjs) creates the remaining Testnet identities. The customer swaps test XLM for 6 test USDC on Stellar’s exchange, then commits it in three separate balances of 2 USDC each. The demo sets the cutoff to 45 seconds after the reference ledger's close, so part of that window elapses during funding.
+2. **Deliver one unit.** The script first checks that a provider-only attempt fails with `op_bad_auth`. It then signs as both customer and provider. One balance is consumed, paying the provider 2 USDC. That leaves 4 USDC in two balances.
 3. **End the provider process.** The package worker exits before recovery. The local runner remains active to coordinate the exercise.
 4. **Discover independently.** A fresh [recovery process](../demo/recover.mjs) receives only the disposable customer's key as private input over standard input. It derives the public account and discovers balances and deadlines through Horizon. It needs no provider credential, booking record, package database or balance IDs from the first worker. This fixture expects exactly two matching entries on a fresh account and checks a single page.
-5. **Recover.** Once ledger time reaches the cutoff, the customer signs a fresh claim transaction and pays the fee. The expected gross recovery is 4 XLM. The customer's net balance increase equals 4 XLM minus the fee actually charged.
+5. **Recover.** Once ledger time reaches the cutoff, the customer signs a fresh claim transaction and pays the fee. The customer's USDC balance must rise by exactly 4. The fee is paid in XLM, so it takes nothing from the refund.
 
 This validates a process boundary and a ledger condition. The judge controls both simulated parties on one machine. The runner can access the disposable customer identity. This exercise cannot establish independent wallet custody, operational resilience of a hosted service, verified attendance or real merchant participation. A business closure has no on-chain effect. Eligibility starts at the agreed cutoff, and recovery requires a submitted claim.
 
@@ -79,11 +79,11 @@ Use distinct keys for C and P. Before funding, a production client would need to
 
 ### One unit, two mutually exclusive claim windows
 
-For each unit create one native [claimable balance](https://developers.stellar.org/docs/build/guides/transactions/claimable-balances). Let T be a fixed absolute Unix timestamp in seconds agreed before purchase. Express an amount of 2 XLM as 20,000,000 stroops.
+For each unit create one USDC [claimable balance](https://developers.stellar.org/docs/build/guides/transactions/claimable-balances). Let T be a fixed absolute Unix timestamp in seconds agreed before purchase. Express an amount of 2 USDC as 20,000,000 units of 0.0000001.
 
 | Ledger close time | Eligible account | Operations |
 |---|---|---|
-| Before T | J | Claim the selected unit into J, then pay exactly 2 XLM from J to P in the same transaction. |
+| Before T | J | Claim the selected unit into J, then pay exactly 2 USDC from J to P in the same transaction. |
 | At or after T | C | Claim one or more remaining units directly into C. No signature from P or J is needed. |
 
 The two predicates are `beforeAbsoluteTime(T)` and its logical negation. Neither is a timer that sends money automatically. Stellar evaluates the condition when applying a transaction. A request signed before expiry can fail if it reaches a ledger too late. Show the signed cutoff and latest ledger timestamp in the UI.

@@ -1,3 +1,6 @@
+// Circle's test USDC, written the way Stellar lists it.
+export const currency =
+  "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
 export const unit = "2.0000000";
 export const units = 3;
 export const horizon = "https://horizon-testnet.stellar.org";
@@ -7,7 +10,7 @@ export function stroops(s) {
 }
 export function recoveryTime(row, customer) {
   if (
-    row.asset !== "native" ||
+    row.asset !== currency ||
     row.amount !== unit ||
     row.claimants.length !== 2
   )

@@ -92,7 +92,7 @@ npm run demo
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173), select an example and choose **Run the shutdown test**. Allow about one to two minutes. The example changes the service label only. Keep the local runner open. Click **View proof** to inspect receipts. Stop with Ctrl+C after recovery.
 
-The local guide runs a live automated exercise. It creates disposable identities, simulates the signatures of the parties, and submits real transactions to Stellar Testnet. Test XLM has no monetary value. One run is shared across local tabs. Never enter personal credentials.
+The local guide runs a live automated exercise. It creates disposable identities, simulates the signatures of the parties, and submits real transactions to Stellar Testnet. Test USDC and test XLM have no monetary value. One run is shared across local tabs. Never enter personal credentials.
 
 ### 3. Two Varial wallets
 
@@ -117,10 +117,10 @@ Open [127.0.0.1:4174](http://127.0.0.1:4174). This serves only the recovery page
 
 ## The automated shutdown test
 
-1. A fresh customer funds three [claimable balances](https://developers.stellar.org/docs/build/guides/transactions/claimable-balances) of 2 test XLM each. The demo uses a 45-second cutoff measured from a reference ledger.
-2. Stellar rejects a provider-only attempt. Both scripted signers then authorize one atomic claim and payment. The provider receives 2 XLM.
+1. A fresh customer funds three [claimable balances](https://developers.stellar.org/docs/build/guides/transactions/claimable-balances) of 2 test USDC each, after swapping a little test XLM for it. The demo uses a 45-second cutoff measured from a reference ledger.
+2. Stellar rejects a provider-only attempt. Both scripted signers then authorize one atomic claim and payment. The provider receives 2 USDC.
 3. The package worker **exits**. The runner starts a separate process with just the disposable customer key as input. It queries Stellar to discover the other two balances and their deadline.
-4. Once the ledger reaches the cutoff, the new process signs for the customer alone, recovers 4 XLM before fees and checks the customer's balance change.
+4. Once the ledger reaches the cutoff, the new process signs for the customer alone, recovers all 4 USDC and checks the customer's balance change.
 
 Closure does not unlock funds. The agreed deadline does. The demo automates submission of the claim, while Stellar itself requires an explicit transaction. The public ledger keeps the conditions even if the provider stops responding.
 
@@ -132,16 +132,16 @@ Run `node checkout/verify.mjs` to check all receipts, including those from the [
 
 ### Separate scripted shutdown guide
 
-The table below covers the XLM exercise run by `npm run demo`. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
+The table below covers one run of the scripted demo from `npm run demo`, on December 28, 2026. Unspent uses Stellar's native operations and [multisignature accounts](https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig). There is no custom contract ID.
 
 | UTC | Operation | Horizon transaction |
 |---|---|---|
-| 13:50:40 | Set up two required signers | [61776d01…](https://horizon-testnet.stellar.org/transactions/61776d015a8c93f275518966f86af6b64344910ec9abb5d421918c6b30a5ff3c) |
-| 13:50:45 | Fund three balances | [0be85349…](https://horizon-testnet.stellar.org/transactions/0be853493e1580e7fcf510d146fb3060c3e56662e54b882efc283051b1be69a6) |
-| 13:50:50 | Both signers release one visit | [15b87d6c…](https://horizon-testnet.stellar.org/transactions/15b87d6ceeaee64b43e6a2261d406275d468fb15714dd17c686ae42128c514bf) |
-| 13:51:30 | Customer recovers two unused visits | [3f405793…](https://horizon-testnet.stellar.org/transactions/3f4057930799e55c775fc51a8c1273ec5ca3cfa1ae54de277b643a67e97a4b41) |
+| 23:04:46 | Set up two required signers and swap for 6 USDC | [888e2515…](https://horizon-testnet.stellar.org/transactions/888e25155a91826e9ada0022c79e04e8d6cf49d97dd53f507109a6188348fe22) |
+| 23:04:51 | Fund three balances | [faf9f788…](https://horizon-testnet.stellar.org/transactions/faf9f7886e86628f0d2e6043a550daf247b4626c62132aac1c27ae514d28ab11) |
+| 23:04:56 | Both signers release one visit | [261cd8dc…](https://horizon-testnet.stellar.org/transactions/261cd8dc8cf32fe7d6bc2427f199864b06b1170206a9c07811daec8e44980bc8) |
+| 23:05:36 | Customer recovers two unused visits | [86eb9170…](https://horizon-testnet.stellar.org/transactions/86eb91707b7d22c614f303667eef3716af10fe42d0c923f2bfc8a04b43577163) |
 
-The customer received **3.99998 XLM** after a 0.00002 XLM recovery fee. The separate demo fee account covers earlier transaction fees. Account setup and ledger reserves also require XLM. The initial authorization rejection can occur before ledger inclusion. The [worker](demo/merchant.mjs) checks the rejection code in each fresh run.
+The customer received **4 USDC**, the full unused amount. The 0.00002 XLM recovery fee is paid separately. The separate demo fee account covers earlier transaction fees. Account setup and ledger reserves also require XLM. The initial authorization rejection can occur before ledger inclusion. The [worker](demo/merchant.mjs) checks the rejection code in each fresh run.
 
 ## Checks
 

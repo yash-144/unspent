@@ -8,12 +8,12 @@ After `npm ci`, run `npm run recovery` and open [127.0.0.1:4174](http://127.0.0.
 
 ## Try two claims
 
-1. Choose **Create a demo wallet**. Friendbot funds a disposable account. The page creates two balances worth 2 test XLM each. This exercise starts at recovery and skips the visit and checkout.
+1. Choose **Create a demo wallet**. Friendbot funds a disposable account. The page creates two balances worth 2 test USDC each, after swapping a little test XLM for it. This exercise starts at recovery and skips the visit and checkout.
 2. Keep this tab open. Resetting or reloading discards the temporary signing key. Once the displayed cutoff passes, choose **Refresh**. Availability follows the last closed ledger.
 3. Select one balance, choose **Take it back**, inspect the fee limit and sign with the demo wallet. Verify the receipt. One balance should remain.
 4. Repeat with the second balance. Refresh again to check that both have cleared.
 
-A mobile browser test returned 1.99999 test XLM per claim after fees. Inspect the [first receipt](https://horizon-testnet.stellar.org/transactions/8760852b0e959db05b15564b74cf1d52543efb4dcb7f2fab78e4beacf70fec33) and [second receipt](https://horizon-testnet.stellar.org/transactions/78557f29f04517da8e5984eef159cfc5975a5fcefc584cdb958c01b8bbac7bd9). Testnet resets can remove historical data.
+A phone-size browser test returned 2 test USDC per claim. The network fee is paid in XLM. Inspect the [first receipt](https://horizon-testnet.stellar.org/transactions/fcd3cfee95badc84120df587384506627a7afe905d1c0b726f109059268164f2) and [second receipt](https://horizon-testnet.stellar.org/transactions/48c537c377306577d1d14df4b11a41be84dd3e6a4efa314e3667b7b1677c9117). Testnet resets can remove historical data.
 
 ## Inspect an existing account
 

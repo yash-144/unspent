@@ -7,7 +7,7 @@ The local React guide runs a real automated Stellar Testnet scenario. The visito
 ## 1. Hierarchy
 
 1. **Network and mode.** Keep “Stellar Testnet” visible. The opening disclosure reads “Automated signers · Test tokens only”. No wallet prompts, personal data or secret input.
-2. **One package.** Show three numbered positions worth 2 XLM each. The example selector changes the title and illustration for **Driving**, **Salon** or **Tutoring**. This local display preference does not change the ledger terms or identify the provider. It can reset on refresh.
+2. **One package.** Show three numbered positions worth 2 USDC each. The example selector changes the title and illustration for **Driving**, **Salon** or **Tutoring**. This local display preference does not change the ledger terms or identify the provider. It can reset on refresh.
 3. **Current decision or status.** Start with “What if they close?” and **Run the shutdown test**. During the run, explain the current operation without asking for approvals that the script already provides. **Run again** initiates a fresh scenario.
 4. **Independent recovery.** Name the dependency that stopped. “The provider process has exited. A separate process is searching Stellar for unused balances.” Public Stellar access and the local guide remain available.
 5. **Evidence.** **View proof** opens the receipts dialog with setup, funding, merchant payment and customer recovery links as each becomes available. Give the merchant-only rejection a separate label. An authorization rejection may have no published failure receipt. See the [test code](../demo/merchant.mjs).
@@ -20,16 +20,16 @@ The server accumulates state. Read the latest snapshot and use the fields alread
 
 | Stage | Customer-facing status | Data and guard |
 | --- | --- | --- |
-| `idle` | “3 services × 2 test XLM” | Quote the proposed amount only. Nothing is locked. |
+| `idle` | “3 services × 2 test USDC” | Quote the proposed amount only. Nothing is locked. |
 | `setup` | “Creating disposable Testnet accounts…” | Account creation may still be pending. Never show a private key. |
-| `funding` | “Setting aside 6 test XLM…” | The setup hash and absolute cutoff are available. Await the funding receipt. |
-| `checking` | “6 XLM locked. Can the provider collect alone?” | Funding is confirmed. All three positions are locked. |
+| `funding` | “Setting aside 6 test USDC…” | The setup hash and absolute cutoff are available. Await the funding receipt. |
+| `checking` | “6 USDC locked. Can the provider collect alone?” | Funding is confirmed. All three positions are locked. |
 | `paying` | “Provider-only request blocked. Both parties are signing for one service.” | Show the rejection only when `blocked` is true. The service payment is pending. |
-| `paid` | “2 XLM paid to the provider. 4 XLM remain locked.” | The release hash and verified provider balance support the first paid mark. |
+| `paid` | “2 USDC paid to the provider. 4 USDC remain locked.” | The release hash and verified provider balance support the first paid mark. |
 | `offline` | “Provider process stopped. Looking up unused balances…” | `exited` confirms process exit. Avoid claiming a network or platform shutdown. |
 | `waiting` | “2 unused balances found. Recovery opens at {time}.” | Use `found`, `cutoff` and the latest ledger-derived `seconds`. Time may advance in steps. |
-| `eligible` | “4 XLM available. The customer process is claiming them.” | Eligibility and submission are distinct from settlement. |
-| `done` | “4 XLM recovered before fees. {net} XLM returned to the customer after a {fee} XLM fee.” | Read `net`, `fee` and `recovery` from the result. Mark one service paid and two recovered. |
+| `eligible` | “4 USDC available. The customer process is claiming them.” | Eligibility and submission are distinct from settlement. |
+| `done` | “{net} USDC returned to the customer. The network fee was {fee} XLM.” | Read `net`, `fee` and `recovery` from the result. Mark one service paid and two recovered. |
 | `failed` | “The demo stopped before all checks passed. Review the receipts below or start a new run.” | Preserve confirmed results. Omit the receipts instruction when none exist. A new run creates new identities. |
 
 The [funding process](../demo/merchant.mjs) sets the demo deadline 45 seconds after a ledger close. Setup and settlement also take time. Display the actual cutoff from the run, with local date, time, zone and UTC available. The waiting period may be shorter. An estimated countdown never authorizes recovery. Only the [customer process](../demo/recover.mjs) checks ledger time and submits the claim.

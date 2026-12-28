@@ -7,14 +7,11 @@ import {
   StrKey,
   Keypair,
 } from "@stellar/stellar-sdk";
-import { horizon, stroops } from "../demo/terms.mjs";
+import { currency, horizon, stroops } from "../demo/terms.mjs";
 
 export const network = new Horizon.Server(horizon);
 // Circle's test USDC. Offers have been priced in it since format 6.
-export const usdc = new Asset(
-  "USDC",
-  "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
-);
+export const usdc = new Asset(...currency.split(":"));
 const units = { native: "XLM", [usdc.toString()]: "USDC" };
 // Explains a request that never got an answer, or was turned away because this
 // connection made too many. Returns undefined for any other error.
@@ -28,6 +25,30 @@ export function offline(e) {
     /failed to fetch|network ?error|load failed/i.test(e?.message)
   )
     return "We can’t reach Stellar right now. Check your internet, wait a minute and try again.";
+}
+// Prices a swap of test XLM for test USDC on Stellar's own exchange. Returns the
+// most XLM it can cost, and the operation that makes it.
+export async function swap(address, amount) {
+  const { records } = await network
+    .strictReceivePaths([Asset.native()], usdc, xlm(amount))
+    .call();
+  const quote = records.find((r) => r.source_asset_type === "native");
+  if (!quote)
+    throw Error(
+      "Nobody is selling test USDC right now. Get some from Circle’s faucet at faucet.circle.com.",
+    );
+  // The rate may move a little before this is signed.
+  const most = (stroops(quote.source_amount) * 105n) / 100n + 1n;
+  const op = Operation.pathPaymentStrictReceive({
+    source: address,
+    sendAsset: Asset.native(),
+    sendMax: xlm(most),
+    destination: address,
+    destAsset: usdc,
+    destAmount: xlm(amount),
+    path: quote.path.map((a) => new Asset(a.asset_code, a.asset_issuer)),
+  });
+  return { most, op };
 }
 export const feeCap = 1000n;
 export const maxClaims = 20;

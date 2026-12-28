@@ -1,12 +1,11 @@
 import {
   Keypair,
   Operation,
-  Asset,
   Networks,
   Claimant,
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
-import { network } from "./ledger.mjs";
+import { network, swap, usdc } from "./ledger.mjs";
 export async function friendbot(address) {
   const response = await fetch(
     "https://friendbot.stellar.org/?addr=" + address,
@@ -18,7 +17,8 @@ export async function seed() {
   const customer = Keypair.random(),
     address = customer.publicKey();
   await friendbot(address);
-  const account = await network.loadAccount(address);
+  const account = await network.loadAccount(address),
+    { op } = await swap(address, 40000000n);
   const time = Date.parse(
     (await network.ledgers().order("desc").limit(1).call()).records[0]
       .closed_at,
@@ -29,10 +29,11 @@ export async function seed() {
     fee: "1000",
     networkPassphrase: Networks.TESTNET,
   });
+  b.addOperation(Operation.changeTrust({ asset: usdc })).addOperation(op);
   for (let i = 0; i < 2; i++)
     b.addOperation(
       Operation.createClaimableBalance({
-        asset: Asset.native(),
+        asset: usdc,
         amount: "2",
         claimants: [
           new Claimant(joint, early),

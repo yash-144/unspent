@@ -7,7 +7,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { recoveryTime, horizon, stroops, unit } from "./terms.mjs";
+import { currency, recoveryTime, horizon, stroops, unit } from "./terms.mjs";
 
 // This process receives only a disposable key. Reload everything else from Stellar.
 const customer = Keypair.fromSecret(readFileSync(0, "utf8"));
@@ -37,7 +37,10 @@ while (now < until) {
 process.send({ stage: "eligible", found: rows.length, seconds: 0 });
 const a = await server.loadAccount(address);
 const amount = (a) =>
-  stroops(a.balances.find((x) => x.asset_type === "native").balance);
+  stroops(
+    a.balances.find((x) => x.asset_code + ":" + x.asset_issuer === currency)
+      .balance,
+  );
 const b = new TransactionBuilder(a, {
   networkPassphrase: Networks.TESTNET,
   fee: "1000",
@@ -48,7 +51,8 @@ const tx = b.setTimeout(120).build();
 tx.sign(customer);
 const result = await server.submitTransaction(tx);
 const delta = amount(await server.loadAccount(address)) - amount(a);
-assert.equal(delta + BigInt(result.fee_charged), 2n * stroops(unit));
+// The network fee is in XLM, so all of the USDC comes back.
+assert.equal(delta, 2n * stroops(unit));
 assert.equal(
   (await server.claimableBalances().claimant(address).call()).records.length,
   0,

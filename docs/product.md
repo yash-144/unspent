@@ -10,10 +10,10 @@ The localhost React and Mantine guide starts an automated run on Stellar Testnet
 
 | Step | What happens | Evidence to check |
 | --- | --- | --- |
-| Fund | The customer commits 6 test XLM in three independent balances of 2 each. | Three balance IDs share a recovery deadline. The provider has earned zero. |
+| Fund | The customer commits 6 test USDC in three independent balances of 2 each. | Three balance IDs share a recovery deadline. The provider has earned zero. |
 | Deliver one service | The provider’s solo attempt fails. The fixture then supplies both signatures. The joint account claims one balance and pays the provider in the same transaction. | Provider balance increases by 2. Two unused balances remain. |
 | Find the rest | The merchant process exits. A separate recovery process starts with the disposable customer key. It discovers the remaining balances from public Stellar data. | No stored balance IDs, provider key, app database or previous receipts are required for discovery. |
-| Recover | After ledger time reaches the cutoff, the customer signs and pays the recovery transaction fee. | The customer receives 4 gross minus that fee. The provider keeps 2. The two claimed entries can no longer be redeemed. |
+| Recover | After ledger time reaches the cutoff, the customer signs and pays the recovery transaction fee. | The customer receives all 4 USDC. The fee is in XLM. The provider keeps 2. The two claimed entries can no longer be redeemed. |
 
 The independent process demonstrates a separate way to find and claim funds. The guide still depends on the local runner to start the demo and report progress. Killing the entire runner is not a supported recovery procedure. There is no consumer wallet integration in this demonstration.
 
@@ -54,7 +54,7 @@ These are requirements for a wallet-backed pilot. The local demo automates the p
 - The final split is 2 paid, 0 outstanding and 4 recovered before fees. Net wallet credit equals gross recovery minus the actual fee. Never count setup funding as a customer benefit.
 - A completed payment cannot be refunded through the unused balance path. Do not label absence of an entry as a completed payment without its receipt.
 - [Stellar reserves](https://developers.stellar.org/docs/learn/fundamentals/lumens) can temporarily reduce spendable funds in addition to the package price. Joint account setup and fees also cost XLM. Verify available balance and reserve sponsorship before offering a real checkout.
-- The guide above uses test XLM. Checkout prices packages in Circle’s test USDC, so a real version would hold a dollar amount and not a price that moves. Both have no cash value here. Protecting a quantity of tokens does not guarantee its exchange value.
+- The guide above and checkout both price packages in Circle’s test USDC, so a real version would hold a dollar amount and not a price that moves. It has no cash value here. Protecting a quantity of tokens does not guarantee its exchange value.
 
 See [provider evidence and the pilot protocol](merchant-validation.md).
 

@@ -1,13 +1,13 @@
 import { h, key, id, fund, send, create } from "./net.mjs";
 import {
   Keypair,
-  Asset,
   Operation as O,
   Claimant as C,
   TransactionBuilder,
   Networks,
 } from "@stellar/stellar-sdk";
-import { unit, units } from "./terms.mjs";
+import { stroops, unit, units } from "./terms.mjs";
+import { swap, usdc } from "../recovery/ledger.mjs";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
@@ -23,6 +23,7 @@ emit("setup", {
   worker: process.pid,
 });
 await fund(fee);
+const { op: buy } = await swap(id(customer), stroops(unit) * BigInt(units));
 const setup = await send(
   "setup",
   fee,
@@ -40,8 +41,13 @@ const setup = await send(
       medThreshold: 2,
       highThreshold: 2,
     }),
+    // All three have to accept USDC. The customer swaps test XLM for theirs.
+    ...[customer, merchant, joint].map((k) =>
+      O.changeTrust({ source: id(k), asset: usdc }),
+    ),
+    buy,
   ],
-  [joint],
+  [joint, customer, merchant],
 );
 const ledger = (await h.ledgers().order("desc").limit(1).call()).records[0];
 const cutoff = Date.parse(ledger.closed_at) / 1000 + 45;
@@ -55,7 +61,7 @@ for (let i = 0; i < units; i++)
   builder.addOperation(
     O.createClaimableBalance({
       source: id(customer),
-      asset: Asset.native(),
+      asset: usdc,
       amount: unit,
       claimants: [
         new C(id(joint), before),
@@ -75,7 +81,7 @@ const ops = [
   O.payment({
     source: id(joint),
     destination: id(merchant),
-    asset: Asset.native(),
+    asset: usdc,
     amount: unit,
   }),
 ];
@@ -83,8 +89,8 @@ await send("merchant only", fee, ops, [merchant], "op_bad_auth");
 emit("paying", { blocked: true });
 const release = await send("both sign", fee, ops, [merchant, customer]);
 const earned = (await h.loadAccount(id(merchant))).balances.find(
-  (x) => x.asset_type === "native",
+  (x) => x.asset_issuer === usdc.issuer,
 );
-assert.equal(earned.balance, "102.0000000");
+assert.equal(earned.balance, unit);
 emit("paid", { release });
 process.disconnect();

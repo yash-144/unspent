@@ -80,7 +80,7 @@ function App() {
       "Creating disposable customer and merchant accounts on Stellar Testnet. No wallet connection or real money is needed.",
     ],
     funding: [
-      "Set aside 6 XLM",
+      "Set aside 6 USDC",
       "Funding three separate balances. Each visit requires both signatures before the agreed deadline.",
     ],
     checking: [
@@ -93,18 +93,18 @@ function App() {
     ],
     paid: [
       "One visit paid",
-      "The merchant received 2 XLM. The remaining funds are still on Stellar.",
+      "The merchant received 2 USDC. The remaining funds are still on Stellar.",
     ],
     offline: [
       "Merchant offline",
       "The merchant process has exited. A separate program is looking for unused funds with just the customer key.",
     ],
     waiting: [
-      "4 XLM remaining",
+      "4 USDC remaining",
       "The merchant process exited. A fresh customer process found two balances on Stellar. Recovery opens at expiry, even if the business stays closed.",
     ],
     eligible: [
-      "Claiming 4 XLM",
+      "Claiming 4 USDC",
       "The ledger reached the deadline. The customer signs alone and pays the network fee.",
     ],
     done: [
@@ -128,13 +128,13 @@ function App() {
   ].filter((x) => x[1]);
   const facts = done
     ? [
-        ["Paid to merchant", "2 XLM"],
+        ["Paid to merchant", "2 USDC"],
+        ["Back in your wallet", s.net + " USDC"],
         ["Network fee for recovery", s.fee + " XLM"],
-        ["Back in your wallet", s.net + " XLM"],
       ]
     : [
-        ["Package price", "6 XLM"],
-        ["Paid to merchant", s.release ? "2 XLM" : s.funding ? "0 XLM" : "—"],
+        ["Package price", "6 USDC"],
+        ["Paid to merchant", s.release ? "2 USDC" : s.funding ? "0 USDC" : "—"],
         [
           s.seconds != null ? "Ledger time left" : "Recovery opens",
           s.seconds != null
