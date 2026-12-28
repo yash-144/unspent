@@ -128,7 +128,7 @@ Closure does not unlock funds. The agreed deadline does. The demo automates subm
 
 Run `node checkout/verify.mjs --demo` to check the [five transactions in the video](media/unspent-full-orbit.md#verify-this-run-on-stellar-testnet). This read-only check needs internet access and no wallet. It verifies the 2 USDC payment, the school’s account closure before expiry and the unsigned 4 USDC refund to the customer after expiry.
 
-For the full set of receipts, run `node checkout/verify.mjs`. The [earlier XLM walkthrough](media/unspent.mp4) and its [captions](media/unspent.srt) show manual recovery with demo wallets and [two Varial wallets](docs/checkout.md#varial-extension-run).
+Run `node checkout/verify.mjs` to check all receipts, including those from the [run with two Varial wallets](docs/checkout.md#varial-extension-run).
 
 ### Separate scripted shutdown guide
 

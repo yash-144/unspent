@@ -193,7 +193,7 @@ On December 26, 2026 UTC an earlier checkout, using offer format 2, ran with two
 
 Step 5 exposed a defect. After the deadline, a provider who had closed their tab was not offered a wallet connection, so the return button never appeared. The page has offered it since. The provider's receipt above was made with the fix.
 
-The [archived XLM film](../media/unspent.mp4) also shows a [demo run](#demo-mode-in-one-browser-tab), where one tab held both keys.
+In a separate XLM [demo run](#demo-mode-in-one-browser-tab), one tab held both keys.
 
 [Provider setup](https://horizon-testnet.stellar.org/transactions/aa55bccc24158b429af9787dfeaeba156bcb8ebdcf0b7cb7cb42eace06e25902) · [Customer funding](https://horizon-testnet.stellar.org/transactions/be8dbaf899087f7fe69acfdddb4400f39a469b2b0f5e2f69b5059249cc326b6d) · [Joint check-in](https://horizon-testnet.stellar.org/transactions/629d948fba140d90df6daa6a52c969d069fc794ab0ea25211ec56e67d249ad52) · [Customer recovery](https://horizon-testnet.stellar.org/transactions/f570242862394cafe999dedd0617ae72920da04c700adaa56f1eb265ae364a8d) · [Reserve return](https://horizon-testnet.stellar.org/transactions/d2e89a0fc9a1b4d3abf6bb458279e7ea7e87142f791c4ffd8c7ab1171b393735)
 
